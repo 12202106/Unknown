@@ -204,3 +204,30 @@ extension Studio {
         }
     }
 }
+
+extension Studio {
+    var gradingControls: some View {
+        VStack(spacing:0) {
+            HStack {
+                Text("调色").font(.headline)
+                Spacer()
+                Button("完成") { panel = nil }.frame(height:44)
+            }.padding(.horizontal,18)
+            ScrollView { tunePanel }
+        }.glassEffect(.regular,in:RoundedRectangle(cornerRadius:24))
+    }
+
+    @ViewBuilder func gradingWorkspace(size:CGSize) -> some View {
+        if size.width > size.height {
+            HStack(spacing:10) {
+                stage.allowsHitTesting(false)
+                gradingControls.frame(width:min(325,size.width*0.46))
+            }
+        } else {
+            VStack(spacing:8) {
+                stage.allowsHitTesting(false)
+                gradingControls.frame(height:size.height*0.53)
+            }
+        }
+    }
+}

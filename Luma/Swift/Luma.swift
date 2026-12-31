@@ -110,17 +110,13 @@ struct Studio: View {
                 let short = landscape && geometry.size.height < 510
                 VStack(spacing: short ? 3 : 9) {
                     header
+                    if panel == .tune {
+                        gradingWorkspace(size:geometry.size)
+                    } else {
                     HStack(spacing: 10) {
                         VStack(spacing: 6) {
                             if wide && !hidePanels && inspector != 1 { properties }
-                            if panel == .tune {
-                                if landscape {
-                                    stage.padding(.trailing,max(0,min(320,geometry.size.width*0.47)-(wide ? 303 : 104)))
-                                } else {
-                                    stage.frame(height:max(80,geometry.size.height*0.45-86))
-                                    Spacer()
-                                }
-                            } else { stage }
+                            stage
                             if !short { info }
                             if !wide && !short && panel != .tune { properties }
                         }
@@ -134,12 +130,13 @@ struct Studio: View {
                     }
                     if !wide && !landscape { dock }
                     if short && landscape { properties }
+                    }
                 }
                 .padding(.horizontal, wide ? 14 : 10)
                 .padding(.vertical, short ? 2 : 9)
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .disabled(busy)
-                if let panel {
+                if let panel, panel != .tune {
                     overlay(panel, size: geometry.size)
                 }
             }
@@ -197,7 +194,7 @@ struct Studio: View {
                     .padding(.horizontal, 9).frame(height: 44).contentShape(Capsule())
                 }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
                 Spacer(minLength: 0)
-                icon("slider.horizontal.3","曲线调色") { openGrading() }
+                icon("slider.horizontal.3","曲线调色") { if panel == .tune { panel = nil } else { openGrading() } }
                     .glassEffect(.regular.interactive(),in:Circle())
                 icon("terminal","命令面板") { openConsole() }
                     .glassEffect(.regular.interactive(),in:Circle())

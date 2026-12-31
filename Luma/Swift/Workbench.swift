@@ -133,7 +133,6 @@ extension Studio {
 
     var tunePanel: some View {
         VStack(spacing:8) {
-            if panel == .tune { heading("调色") }
             Text(model.doc.active.name).font(.caption).lineLimit(1).foregroundStyle(violet)
             if model.doc.active.hasPhoto {
                 photoTools.disabled(!model.doc.active.editable)
