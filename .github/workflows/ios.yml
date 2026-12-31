@@ -1,0 +1,31 @@
+name: Luma iOS 26.5
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  image-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/test.sh
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.5'
+      - name: Compile for iOS and the simulator
+        run: |
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = 26.5
+          for sdk in iphonesimulator iphoneos; do
+            scripts/magick.sh "$sdk"
+            xcodebuild -project Luma.xcodeproj -target Luma -configuration Release -sdk "$sdk" CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/.build/products" build
+          done
+      - name: Package simulator app
+        run: ditto -c -k --keepParent .build/products/Release-iphonesimulator/Luma.app Luma-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luma-Apple-Silicon-Simulator
+          path: Luma-Simulator.zip

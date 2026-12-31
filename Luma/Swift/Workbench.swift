@@ -1,0 +1,190 @@
+
+import SwiftUI
+import Foundation
+
+extension Studio {
+    var compactRail: some View {
+        ScrollView {
+            VStack(spacing:0) {
+                HStack {
+                    icon("square.3.layers.3d","图层") { panel = .layers }
+                    icon("ellipsis","更多工具") { panel = .pro }
+                }
+                ForEach(0..<6,id:\.self) { n in
+                    HStack {
+                        toolButton(Tool.allCases[n*2],size:42)
+                        toolButton(Tool.allCases[n*2+1],size:42)
+                    }
+                }
+            }
+        }.frame(width:104).glassEffect(.regular,in:RoundedRectangle(cornerRadius:20))
+    }
+
+    var menuStrip: some View {
+        HStack(spacing:22) {
+            Text("Luma").font(.system(size:17,weight:.bold))
+            Button("文件") { panel = .file }
+            Button("编辑") { panel = .pro }
+            Button("图像") { inspector = 1 }
+            Button("图层") { inspector = 0 }
+            Button("选择") { choose(.select) }
+            Button("滤镜") { choose(.adjust) }
+            Button("历史记录") { inspector = 2 }
+            Button("变换") { inspector = 3 }
+            Spacer()
+            Button("专注画布") { hidePanels = true }
+        }.font(.system(size:14,weight:.medium)).buttonStyle(.plain)
+            .padding(.horizontal,16).frame(height:36)
+            .background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:12))
+    }
+
+    var inspectorPanel: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text("色板").font(.headline)
+                Spacer()
+                swatch
+                Button("编辑") { panel = .color }.font(.caption)
+            }.padding(.horizontal,16)
+            HStack(spacing:4) {
+                ForEach(palette,id:\.self) { c in
+                    Button { model.color = c } label: {
+                        RoundedRectangle(cornerRadius:5).fill(rgb(c))
+                            .frame(height:24).overlay(RoundedRectangle(cornerRadius:5)
+                                .stroke(.white,lineWidth:c == model.color ? 2 : 0))
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal,14)
+            Divider().padding(.vertical,6)
+            HStack(spacing:3) {
+                ForEach(0..<4,id:\.self) { n in
+                    Button { inspector = n } label: {
+                        Text(["图层","调色","历史","变换"][n]).font(.system(size:14,weight:.medium))
+                            .frame(maxWidth:.infinity).frame(height:34)
+                            .background(n == inspector ? violet.opacity(0.3) : Color.clear,in:Capsule())
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal,10)
+            if inspector == 0 { layerPanel }
+            if inspector == 1 { ScrollView { tunePanel } }
+            if inspector == 2 { historyPanel }
+            if inspector == 3 { ScrollView { transformPanel } }
+        }.padding(.vertical,8)
+    }
+
+    var proPanel: some View {
+        VStack(spacing:5) {
+            heading("工具与工作区")
+            ForEach(0..<3,id:\.self) { row in
+                HStack(spacing:4) {
+                    ForEach(0..<4,id:\.self) { col in
+                        let t = Tool.allCases[row*4+col]
+                        Button { panel = nil; choose(t) } label: {
+                            VStack(spacing:6) {
+                                Glyph(name:t.symbol).frame(height:24)
+                                Text(t.rawValue).font(.caption)
+                            }.frame(maxWidth:.infinity).frame(height:60)
+                                .background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            line("变换与蒙版","square.on.square") { panel = .transform }
+            line("无损调色与投影","slider.horizontal.3") { panel = .tune }
+            line("历史记录","arrow.uturn.backward") { panel = .history }
+            line("离线命令与引擎","terminal") { openConsole() }
+        }.padding(16)
+    }
+
+    var historyPanel: some View {
+        let states = model.past + [model.doc] + Array(model.future.reversed())
+        return VStack {
+            heading("历史记录")
+            ScrollView {
+                VStack(spacing:4) {
+                    ForEach(Array(states.indices.reversed()),id:\.self) { index in
+                        let delta = index-model.past.count
+                        Button { model.jump(delta) } label: {
+                            HStack {
+                                Text("\(index+1)").font(.caption).monospacedDigit().opacity(0.6)
+                                Text(states[index].lastAction).lineLimit(1)
+                                Spacer()
+                                if delta == 0 { Image(systemName:"checkmark") }
+                            }.padding(.horizontal,12).frame(height:40)
+                                .background(delta == 0 ? violet.opacity(0.3) : .white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
+                                .opacity(delta>0 ? 0.45 : 1)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }.padding(16)
+    }
+
+    func adjustSlider(_ title:String, _ key: WritableKeyPath<Tone,Double>,
+                      _ range: ClosedRange<Double>, _ multiplier:Double = 1) -> some View {
+        let value = model.doc.active.tone[keyPath:key]
+        return VStack(spacing:1) {
+            HStack { Text(title); Spacer(); Text("\(Int(value*multiplier))").monospacedDigit() }.font(.caption)
+            Slider(value:Binding(get:{ model.doc.active.tone[keyPath:key] },set:{ v in
+                if !sliderActive { model.checkpoint(title); sliderActive = true }
+                model.doc.active.tone[keyPath:key] = v
+            }),in:range,onEditingChanged:{ active in
+                if !active { sliderActive = false; model.revision += 1 }
+            })
+        }
+    }
+
+    var tunePanel: some View {
+        VStack(spacing:8) {
+            heading("无损调色")
+            Text(model.doc.active.name).lineLimit(1).foregroundStyle(violet)
+            VStack {
+                adjustSlider("亮度",\.brightness,-1...1,100)
+                #if os(iOS)
+                adjustSlider("对比度",\.contrast,0...3,100)
+                adjustSlider("饱和度",\.saturation,0...3,100)
+                adjustSlider("色相",\.hue,-180...180)
+                #endif
+                adjustSlider("投影半径",\.shadow,0...100)
+                Button("恢复默认值") {
+                    model.checkpoint("还原调色")
+                    model.doc.active.tone = Tone()
+                }.buttonStyle(.glass)
+            }.disabled(!model.doc.active.editable)
+        }.padding(16)
+    }
+
+    var transformPanel: some View {
+        VStack(spacing:10) {
+            heading("变换与蒙版")
+            Text(model.doc.active.name).foregroundStyle(violet).lineLimit(1)
+            VStack(spacing:12) {
+                HStack {
+                    Button("缩小") { model.resizeActive(0.9) }
+                    Button("放大") { model.resizeActive(1.1) }
+                    Button("镜像") { model.checkpoint("水平翻转"); model.doc.active.flip.toggle() }
+                }.buttonStyle(.glass)
+                Text("旋转   \(Int(model.doc.active.angle))°")
+                Slider(value: Binding(get:{model.doc.active.angle},set:{ value in
+                    if !sliderActive { model.checkpoint("旋转"); sliderActive = true }
+                    model.doc.active.angle = value
+                }),in:-180...180,onEditingChanged:{ active in
+                    if !active { sliderActive = false; model.revision += 1 }
+                })
+                Divider()
+                line("从选区建立蒙版","rectangle.dashed") { model.makeMask() }
+                if model.doc.active.maskRegion != nil {
+                    line("反转蒙版","arrow.uturn.backward") {
+                        model.checkpoint("反转蒙版"); model.doc.active.inverted.toggle()
+                    }
+                    line(model.doc.active.maskOff ? "启用蒙版" : "停用蒙版","eye") {
+                        model.checkpoint("切换蒙版"); model.doc.active.maskOff.toggle()
+                    }
+                    line("删除蒙版","trash") { model.checkpoint("删除蒙版"); model.doc.active.maskRegion = nil }
+                }
+            }.disabled(!model.doc.active.editable)
+            Button("完成") { panel = nil; inspector = 0 }.buttonStyle(.glassProminent)
+        }.padding(16)
+    }
+}
+
