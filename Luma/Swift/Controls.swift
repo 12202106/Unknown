@@ -1,4 +1,3 @@
-
 import SwiftUI
 import Foundation
 #if os(iOS)
@@ -128,14 +127,16 @@ extension Studio {
     }
 
     func overlay(_ current: Panel, size: CGSize) -> some View {
-        ZStack(alignment:.bottom) {
-            Color.black.opacity(0.42).ignoresSafeArea().onTapGesture { panel = nil }
+        ZStack(alignment:size.width > size.height ? .trailing : .bottom) {
+            Color.black.opacity(current == .tune ? 0.01 : 0.42).ignoresSafeArea().onTapGesture { panel = nil }
             Group {
-                if size.height < 480 && current != .layers {
+                if current == .tune {
+                    ScrollView { tunePanel }.frame(height:size.width>size.height ? size.height-24 : size.height*0.55)
+                } else if size.height < 480 && current != .layers {
                     ScrollView { contents(current,size:size) }.frame(height:size.height-24)
                 } else { contents(current,size:size) }
             }
-            .frame(maxWidth:current == .terminal ? 580 : 430)
+            .frame(maxWidth:current == .terminal ? 580 : (current == .tune ? 325 : 430))
             .background(rgb(0x23232d).opacity(0.78),in:RoundedRectangle(cornerRadius:30))
             .glassEffect(.regular,in:RoundedRectangle(cornerRadius:30))
             .padding(10)
@@ -293,4 +294,3 @@ extension Studio {
         panel = nil
     }
 }
-

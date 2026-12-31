@@ -1,4 +1,3 @@
-
 import SwiftUI
 import Foundation
 
@@ -20,26 +19,32 @@ extension Studio {
         }.frame(width:104).glassEffect(.regular,in:RoundedRectangle(cornerRadius:20))
     }
 
-    var menuStrip: some View {
-        HStack(spacing:22) {
-            Text("Luma").font(.system(size:17,weight:.bold))
-            Button("文件") { panel = .file }
-            Button("编辑") { panel = .pro }
-            Button("图像") { inspector = 1 }
-            Button("图层") { inspector = 0 }
-            Button("选择") { choose(.select) }
-            Button("滤镜") { choose(.adjust) }
-            Button("历史记录") { inspector = 2 }
-            Button("变换") { inspector = 3 }
-            Spacer()
-            Button("专注画布") { hidePanels = true }
-        }.font(.system(size:14,weight:.medium)).buttonStyle(.plain)
-            .padding(.horizontal,16).frame(height:36)
-            .background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:12))
+    var sideMenus: some View {
+        HStack(spacing:0) {
+            Button("文件") { panel = .file }.frame(maxWidth:.infinity)
+            Button("工具") { panel = .pro }.frame(maxWidth:.infinity)
+            Button("滤镜") { choose(.adjust) }.frame(maxWidth:.infinity)
+            Button("命令") { openConsole() }.frame(maxWidth:.infinity)
+            Button("隐藏") { hidePanels = true }.frame(maxWidth:.infinity)
+        }
+        .font(.system(size:13,weight:.medium)).buttonStyle(.plain)
+        .frame(height:36).padding(.horizontal,8)
     }
 
     var inspectorPanel: some View {
         VStack(spacing: 4) {
+            sideMenus
+            Divider()
+            HStack(spacing:3) {
+                ForEach(0..<4,id:\.self) { n in
+                    Button { inspector = n; if n == 1 { selectPhoto() } } label: {
+                        Text(["图层","调色","历史","变换"][n]).font(.system(size:14,weight:.medium))
+                            .frame(maxWidth:.infinity).frame(height:34)
+                            .background(n == inspector ? violet.opacity(0.3) : Color.clear,in:Capsule())
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal,10)
+            if inspector == 0 {
             HStack {
                 Text("色板").font(.headline)
                 Spacer()
@@ -56,16 +61,8 @@ extension Studio {
                 }
             }.padding(.horizontal,14)
             Divider().padding(.vertical,6)
-            HStack(spacing:3) {
-                ForEach(0..<4,id:\.self) { n in
-                    Button { inspector = n } label: {
-                        Text(["图层","调色","历史","变换"][n]).font(.system(size:14,weight:.medium))
-                            .frame(maxWidth:.infinity).frame(height:34)
-                            .background(n == inspector ? violet.opacity(0.3) : Color.clear,in:Capsule())
-                    }.buttonStyle(.plain)
-                }
-            }.padding(.horizontal,10)
-            if inspector == 0 { layerPanel }
+                layerPanel
+            }
             if inspector == 1 { ScrollView { tunePanel } }
             if inspector == 2 { historyPanel }
             if inspector == 3 { ScrollView { transformPanel } }
@@ -90,7 +87,7 @@ extension Studio {
                 }
             }
             line("变换与蒙版","square.on.square") { panel = .transform }
-            line("无损调色与投影","slider.horizontal.3") { panel = .tune }
+            line("曲线、光色与投影","slider.horizontal.3") { openGrading() }
             line("历史记录","arrow.uturn.backward") { panel = .history }
             line("离线命令与引擎","terminal") { openConsole() }
         }.padding(16)
@@ -136,8 +133,14 @@ extension Studio {
 
     var tunePanel: some View {
         VStack(spacing:8) {
-            heading("无损调色")
-            Text(model.doc.active.name).lineLimit(1).foregroundStyle(violet)
+            if panel == .tune { heading("调色") }
+            Text(model.doc.active.name).font(.caption).lineLimit(1).foregroundStyle(violet)
+            if model.doc.active.hasPhoto {
+                photoTools.disabled(!model.doc.active.editable)
+            } else {
+                Button("选择照片层以调整曲线") { selectPhoto() }
+            }
+            Divider()
             VStack {
                 adjustSlider("亮度",\.brightness,-1...1,100)
                 #if os(iOS)
@@ -149,6 +152,7 @@ extension Studio {
                 Button("恢复默认值") {
                     model.checkpoint("还原调色")
                     model.doc.active.tone = Tone()
+                    model.doc.active.grade = Grade()
                 }.buttonStyle(.glass)
             }.disabled(!model.doc.active.editable)
         }.padding(16)
@@ -187,4 +191,3 @@ extension Studio {
         }.padding(16)
     }
 }
-

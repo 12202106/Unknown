@@ -1,4 +1,3 @@
-
 import SwiftUI
 import Foundation
 
@@ -94,4 +93,3 @@ extension Studio {
         }.padding(16)
     }
 }
-

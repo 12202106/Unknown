@@ -1,4 +1,3 @@
-
 import SwiftUI
 
 struct Glyph: View {
@@ -53,4 +52,3 @@ struct Glyph: View {
     }
     #endif
 }
-

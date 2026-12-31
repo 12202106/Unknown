@@ -1,4 +1,3 @@
-
 #if os(iOS)
 import SwiftUI
 import PhotosUI
@@ -53,7 +52,7 @@ actor Storage {
               Set(doc.layers.map(\.id)).count == doc.layers.count else { throw StudioError.invalid }
         for layer in doc.layers {
             let r = layer.bounds
-            guard r.width > 0, r.height > 0, max(r.width,r.height) <= 20000,
+            guard layer.grade.valid, r.width > 0, r.height > 0, max(r.width,r.height) <= 20000,
                   abs(r.midX) < 1e7, abs(r.midY) < 1e7,
                   (0...1).contains(layer.opacity), (0...10000).contains(layer.fontSize),
                   layer.name.count <= 512, abs(layer.tracking) <= 10000 else { throw StudioError.invalid }
@@ -198,4 +197,3 @@ extension Studio {
     }
 }
 #endif
-

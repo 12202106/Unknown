@@ -169,3 +169,14 @@ done:
     return output;
 }
 
+void LumaGrade(uint8_t *rgba, size_t pixels, const uint8_t *table) {
+    if (!rgba || !table) return;
+    for (size_t i=0;i<pixels;i++,rgba+=4) {
+        unsigned a=rgba[3];
+        if (!a) continue;
+        for (unsigned c=0;c<3;c++) {
+            unsigned v=(rgba[c]*255u+a/2)/a;
+            rgba[c]=(table[256*c+(v<255 ? v : 255)]*a+127)/255;
+        }
+    }
+}

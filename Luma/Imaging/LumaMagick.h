@@ -18,3 +18,4 @@ int LumaScale(const uint8_t *rgba,int w,int h,uint8_t *out,int newW,int newH);
 #ifdef __cplusplus
 }
 #endif
+void LumaGrade(uint8_t *rgba, size_t pixels, const uint8_t *table);

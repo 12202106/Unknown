@@ -40,6 +40,11 @@ int main(void) {
     }
     puts("9 ImageMagick operations passed");
     checkOptions();
+    uint8_t table[768];
+    for (int i=0;i<768;++i) table[i]=i<256 ? 255-i : i%256;
+    memcpy(p,original,16);
+    LumaGrade(p,4,table);
+    assert(p[0]==45 && p[1]==50 && p[4]==108 && p[7]==128 && p[8]==0);
     const char *commands[] = {"magick -flop -flip","-resize 1x1!","-modulate 110,125,100 -unsharp 0x1","-colorspace gray -contrast-stretch 1%x1%","-morphology Dilate 'Diamond:1'","-channel RGB -negate +channel","-rotate 90","-level 5%,90%,1.2","-fill '#ffc266' -colorize 25%","-sigmoidal-contrast 5x50%","-sepia-tone 80%","-posterize 5",NULL};
     char error[512];
     for(int i=0;commands[i];++i) {

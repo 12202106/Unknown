@@ -1,4 +1,3 @@
-
 #if os(iOS)
 import SwiftUI
 import UIKit
@@ -168,4 +167,3 @@ extension Studio {
     }
 }
 #endif
-

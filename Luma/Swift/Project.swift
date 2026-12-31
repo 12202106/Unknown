@@ -1,4 +1,3 @@
-
 import SwiftUI
 import Foundation
 
@@ -88,7 +87,7 @@ struct Layer: Identifiable, Codable {
     var inverted = false
     var maskOff = false
     var tone = Tone()
-    
+    var grade = Grade()
     var editable: Bool { visible && !locked }
 
     mutating func translate(_ by: CGSize) {
@@ -123,7 +122,7 @@ struct Project: Codable {
             Layer(name: "ALPINE", kind: .text,
                   bounds: CGRect(x: 0, y: 134, width: 1080, height: 178), fontSize: 151, tracking: 22),
             Layer(name: "图层 1", kind: .ink, bounds: frame)
-        ], index: 4)
+        ], index: 0)
     }
 
     static func blank(width: CGFloat, height: CGFloat) -> Project {
@@ -299,4 +298,3 @@ extension Editor {
         for _ in 0..<abs(offset) { undo(offset > 0) }
     }
 }
-

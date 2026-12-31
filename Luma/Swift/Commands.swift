@@ -1,4 +1,3 @@
-
 #if os(iOS)
 import SwiftUI
 import UniformTypeIdentifiers
@@ -80,4 +79,3 @@ extension Studio {
     }
 }
 #endif
-

@@ -1,4 +1,3 @@
-
 import SwiftUI
 import Foundation
 #if os(iOS)
@@ -28,7 +27,11 @@ struct Studio: View {
     @State var draft: Stroke?
     @State var translation = CGSize.zero
     @State var dragBox: Region?
-    @State var inspector = 0
+    @State var inspector = 1
+    @State var channel = 0
+    @State var selectedPoint = 2
+    @State var trackingPoint: Int?
+    @State var compare = false
     @State var hidePanels = false
     @State var recipe = "-modulate 108,118,100 -unsharp 0x1"
     @State var engine = 0
@@ -107,17 +110,23 @@ struct Studio: View {
                 let short = landscape && geometry.size.height < 510
                 VStack(spacing: short ? 3 : 9) {
                     header
-                    if wide && !hidePanels { menuStrip }
                     HStack(spacing: 10) {
                         VStack(spacing: 6) {
-                            if wide && !hidePanels { properties }
-                            stage
+                            if wide && !hidePanels && inspector != 1 { properties }
+                            if panel == .tune {
+                                if landscape {
+                                    stage.padding(.trailing,max(0,min(320,geometry.size.width*0.47)-(wide ? 303 : 104)))
+                                } else {
+                                    stage.frame(height:max(80,geometry.size.height*0.45-86))
+                                    Spacer()
+                                }
+                            } else { stage }
                             if !short { info }
-                            if !wide && !short { properties }
+                            if !wide && !short && panel != .tune { properties }
                         }
                         if wide && !hidePanels {
                             toolRail
-                            inspectorPanel.frame(width:geometry.size.width>980 ? 300 : 248)
+                            inspectorPanel.frame(width:geometry.size.width>980 ? 320 : 279)
                                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
                         } else if landscape && !wide {
                             compactRail
@@ -180,14 +189,16 @@ struct Studio: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 Button { panel = .file } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 5) {
                         Glyph(name:"square.stack.3d.up.fill").foregroundStyle(violet)
                         Text(model.doc.name).lineLimit(1).font(.system(size: 16,weight:.semibold))
                         Image(systemName: "chevron.down").font(.caption2).opacity(0.7)
                     }
-                    .padding(.horizontal, 15).frame(height: 44).contentShape(Capsule())
+                    .padding(.horizontal, 9).frame(height: 44).contentShape(Capsule())
                 }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
                 Spacer(minLength: 0)
+                icon("slider.horizontal.3","曲线调色") { openGrading() }
+                    .glassEffect(.regular.interactive(),in:Circle())
                 icon("terminal","命令面板") { openConsole() }
                     .glassEffect(.regular.interactive(),in:Circle())
                 HStack(spacing: 0) {
@@ -346,4 +357,3 @@ struct Checker: View {
         }.background(rgb(0x35353c))
     }
 }
-
