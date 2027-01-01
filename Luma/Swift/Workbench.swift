@@ -28,11 +28,9 @@ extension Studio {
             Divider()
             VStack {
                 adjustSlider("亮度",\.brightness,-1...1,100)
-                #if os(iOS)
                 adjustSlider("对比度",\.contrast,0...3,100)
                 adjustSlider("饱和度",\.saturation,0...3,100)
                 adjustSlider("色相",\.hue,-180...180)
-                #endif
                 adjustSlider("投影半径",\.shadow,0...100)
                 Button("恢复默认值") {
                     model.checkpoint("还原调色")

@@ -5,23 +5,14 @@ extension Studio {
     var profileTools:some View {
         let active = model.doc.active.grade.rendering.profile
         return VStack(alignment:.leading,spacing:9) {
-            ForEach(0..<2,id:\.self) { row in
-                HStack(spacing:6) {
-                    ForEach(0..<3,id:\.self) { col in
-                        let item = FilmProfile.allCases[row*3+col]
-                        Button {
-                            model.checkpoint("配置 · "+item.rawValue)
-                            model.doc.active.grade.rendering.profile = item
-                        } label: {
-                            Text(item.rawValue).font(.subheadline)
-                                .frame(maxWidth:.infinity).frame(height:36)
-                                .foregroundStyle(item==active ? studioTint : .white)
-                                .background(item==active ? studioTint.opacity(0.18) : .white.opacity(0.06),
-                                            in:RoundedRectangle(cornerRadius:9))
-                        }.buttonStyle(.plain)
-                    }
+            Picker("色彩配置",selection:Binding(get:{ active },set:{ item in
+                model.checkpoint("配置 · "+item.rawValue)
+                model.doc.active.grade.rendering.profile = item
+            })) {
+                ForEach(FilmProfile.allCases,id:\.self) { item in
+                    Text(item.rawValue).tag(item)
                 }
-            }
+            }.pickerStyle(.menu)
             level("配置强度",\.rendering.amount,range:0...1).disabled(active == .standard)
             Text("更改基础色彩，保留已有的曲线、混色和局部调整。").font(.caption).opacity(0.7)
         }
@@ -68,7 +59,7 @@ extension Studio {
             if let proof = PhotoCache.shared.render(displayDoc.active,scale:0.5,fast:quickProof,warnings:clipWarning && !compare) {
                 Histogram(bins:proof.bins,height:44)
                     .padding(5).frame(width:130)
-                    .background(.black.opacity(0.6),in:RoundedRectangle(cornerRadius:9))
+                    .glassEffect(.regular,in:.rect(cornerRadius:16))
             }
         }.padding(7).allowsHitTesting(false)
     }

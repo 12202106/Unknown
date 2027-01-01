@@ -105,13 +105,11 @@ extension Studio {
     var effects: some View {
         VStack(spacing:12) {
             heading("图像调整")
-            #if os(iOS)
             ZStack {
                 Checker()
                 if let previewImage { Image(uiImage:previewImage).resizable().scaledToFit() }
             }.frame(height:128).clipShape(RoundedRectangle(cornerRadius:10))
                 .task(id: String(effect.rawValue) + ":" + String(amount)) { await refreshPreview() }
-            #endif
             Text("当前图层 · \(model.doc.active.title)").lineLimit(1).font(.subheadline)
             Picker("滤镜",selection:$effect) {
                 ForEach(Filter.allCases,id:\.self) { item in
@@ -126,13 +124,9 @@ extension Studio {
                     Text("\(Int(amount))").monospacedDigit()
                 }
             }
-            #if os(iOS)
             Text("ImageMagick · 应用后将栅格化当前图层，可撤销")
                 .font(.caption).opacity(0.7)
             Button("应用") { applyFilter() }.buttonStyle(.glassProminent)
-            #else
-            Text("ImageMagick 滤镜需要 iOS 原生库").font(.caption)
-            #endif
         }.padding(18)
     }
 }

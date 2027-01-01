@@ -1,15 +1,9 @@
 import SwiftUI
 import Foundation
 
-// Standalone SwiftUI test harness. Run with the model sources listed in README.
-// The browser preview and the editor use the same per-pixel algorithms.
 @main
-struct ColorChecks: App {
-    var body:some Scene {
-        WindowGroup { Text(checkResults()).padding() }
-    }
-
-    func checkResults() -> String {
+struct ColorChecks {
+    static func main() {
         var passed = 0
         var failed: [String] = []
         func check(_ label:String,_ ok:Bool) {
@@ -149,6 +143,22 @@ struct ColorChecks: App {
         autoWhite.autoLight(hist)
         check("highlight headroom",autoWhite.map(240,0)<255)
         check("median lift",autoWhite.map(73,0)>73)
-        return "Passed \(passed) | Failed \(failed.count)  "+failed.joined(separator:", ")
+        check("EV precision",PhotoDial.exposure.input("+0.37") == 0.37)
+        check("localized number",PhotoDial.straighten.input("−7,5") == -0.5)
+        check("limit recovery",PhotoDial.noise.input("-50") == 0 && PhotoDial.exposure.input("12") == 4)
+        check("reject invalid numbers",PhotoDial.shadows.input("nan")==nil && PhotoDial.contrast.input("inf")==nil)
+        check("unique controls",Set(PhotoDial.allCases.map(\.key)).count == PhotoDial.allCases.count)
+        for dial in PhotoDial.allCases {
+            var copy = Grade()
+            let roundTrips = dial.ticks.allSatisfy { n in
+                let v = Double(n)/dial.steps
+                copy[keyPath:dial.key] = v
+                guard let result = dial.input(dial.number(v)) else { return false }
+                return copy.valid && abs(v-result)<0.00001 && copy[keyPath:dial.key]==v
+            }
+            check(dial.rawValue+" round trip",roundTrips)
+        }
+        print("Passed \(passed) | Failed \(failed.count)  "+failed.joined(separator:", "))
+        if !failed.isEmpty { exit(1) }
     }
 }

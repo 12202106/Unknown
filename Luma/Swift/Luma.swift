@@ -1,17 +1,13 @@
 import SwiftUI
 import Foundation
-#if os(iOS)
 import PhotosUI
 import UniformTypeIdentifiers
-#endif
 
 @main
 struct Luma: App {
     var body: some Scene {
         WindowGroup { Studio().preferredColorScheme(.dark) }
-        #if os(iOS)
         .commands { WorkbenchCommands() }
-        #endif
     }
 }
 
@@ -94,7 +90,6 @@ struct Studio: View {
     @State var effect = Filter.brightness
     @State var amount = 20.0
     @State var busy = false
-    #if os(iOS)
     @State var batchPhotos: [PhotosPickerItem] = []
     @State var showBatch = false
     @State var chooseDestination = false
@@ -109,10 +104,8 @@ struct Studio: View {
     @State var restored = false
     @State var exportType = UTType.png
     @State var rgbChoice = Color.white
-    #endif
 
     var body: some View {
-        #if os(iOS)
         workspace
             .focusedSceneValue(\.lumaAction, dispatch)
             .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
@@ -151,7 +144,6 @@ struct Studio: View {
                     try await Storage.shared.save(model.doc)
                 } catch is CancellationError {} catch { model.notice = "自动存储失败，请导出工程" }
             }
-        #endif
     }
 
     func icon(_ name: String, _ title: String, disabled: Bool = false,

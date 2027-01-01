@@ -1,8 +1,6 @@
 import SwiftUI
 import Foundation
-#if os(iOS)
 import UIKit
-#endif
 
 extension Studio {
     func choose(_ tool: Tool) {
@@ -133,7 +131,6 @@ extension Studio {
                     }
                 }
             }
-            #if os(iOS)
             ColorPicker("自定义颜色",selection:$rgbChoice,supportsOpacity:false)
                 .onAppear { rgbChoice = rgb(model.color) }
                 .onChange(of:rgbChoice) { _, color in
@@ -143,7 +140,6 @@ extension Studio {
                         model.color = channel(r)<<16 | channel(g)<<8 | channel(b)
                     }
                 }
-            #endif
         }.padding(20)
     }
 

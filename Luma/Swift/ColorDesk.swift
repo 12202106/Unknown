@@ -112,10 +112,8 @@ extension Studio {
     }
 
     func persistLooks() {
-        #if os(iOS)
         UserDefaults.standard.set(try? JSONEncoder().encode(savedLooks),forKey:"looks")
         UserDefaults.standard.set(nextLook,forKey:"nextLook")
-        #endif
     }
 }
 

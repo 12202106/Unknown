@@ -1,33 +1,6 @@
 import SwiftUI
 import Foundation
 
-enum DevelopSection: String, CaseIterable {
-    case light = "光线", curve = "曲线", color = "颜色", mixer = "混色", wheels = "分级"
-    case effects = "效果", detail = "细节", optics = "几何"
-    case local = "蒙版", heal = "修复", looks = "预设", versions = "版本", raw = "RAW"
-    case profile = "配置", calibration = "校准", focus = "虚化"
-    var symbol:String {
-        switch self {
-        case .light: return "sun.max"
-        case .curve: return "chart.xyaxis.line"
-        case .color: return "drop"
-        case .mixer: return "slider.vertical.3"
-        case .wheels: return "circle.hexagongrid"
-        case .heal: return "bandage"
-        case .local: return "circle.dashed"
-        case .looks: return "square.on.square"
-        case .detail: return "triangle"
-        case .optics: return "perspective"
-        case .versions: return "clock.arrow.circlepath"
-        case .profile: return "swatchpalette"
-        case .calibration: return "slider.horizontal.3"
-        case .focus: return "scope"
-        case .raw: return "camera.aperture"
-        case .effects: return "camera.filters"
-        }
-    }
-}
-
 extension Studio {
     func switchMode(_ toDevelop:Bool) {
         if toDevelop {
@@ -37,7 +10,7 @@ extension Studio {
         developing = toDevelop
         if toDevelop {
             rawTuning = model.doc.active.raw?.tuning ?? RawTuning()
-            if section == .raw && model.doc.active.raw == nil { section = .light }
+            if section == .raw && model.doc.active.raw == nil { selectModule(.light) }
         }
         eyedropper = false
         sampled = nil
@@ -155,7 +128,6 @@ struct FineSlider:View {
     let changed:(Double)->Void
     let ended:()->Void
     var formatter: ((Double)->String)? = nil
-
 
     @State private var editing = false
 

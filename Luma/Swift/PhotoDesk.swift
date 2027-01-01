@@ -105,9 +105,7 @@ extension Studio {
                 Spacer()
                 Button("历史记录") { panel = .history }
             }.font(.subheadline).frame(height:36)
-            #if os(iOS)
             line("批量同步调色","square.on.square") { panel = .output; syncing = true }
-            #endif
             Text("保留最近 10 个版本，包含调色、几何、蒙版和修复。").font(.caption).opacity(0.7)
             ForEach(Array(model.doc.active.snapshots.reversed())) { item in
                 HStack {
@@ -142,15 +140,9 @@ extension Studio {
                 FineSlider(label:"显影曝光",value:rawTuning.exposure,range:-2...2,
                            changed:{ rawTuning.exposure = $0 },ended:{},
                            formatter:{ String(format:"%+.2f EV",$0) })
-                #if os(iOS)
                 Button("从源文件重新显影") { developRaw(nil) }.buttonStyle(.glassProminent)
-                #endif
             }
-            #if os(iOS)
             line("从文件打开 RAW","camera.aperture") { requestRaw() }
-            #else
-            Text("原生版支持从文件打开相机 RAW，网页只能处理内置样片。").font(.subheadline)
-            #endif
             Text("LibRaw  ·  Little CMS  ·  16 位线性输入").font(.caption).opacity(0.65)
             line("输出与批量同步","square.and.arrow.up") { syncing = false; panel = .output }
         }

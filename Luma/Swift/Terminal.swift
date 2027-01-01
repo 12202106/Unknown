@@ -22,10 +22,8 @@ extension Studio {
                 HStack {
                     Text("$").foregroundStyle(studioTint)
                     TextField("输入 magick 参数",text:$recipe)
-                        #if os(iOS)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .keyboardType(.asciiCapable)
-                        #endif
                 }.font(.system(size:14,design:.monospaced)).padding(12)
                     .background(.black.opacity(0.5),in:RoundedRectangle(cornerRadius:10))
                 ScrollView {
@@ -41,13 +39,11 @@ extension Studio {
                         }
                     }
                 }.frame(height:140).font(.system(size:12,design:.monospaced))
-                #if os(iOS)
                 DisclosureGroup("可用参数") {
                     ScrollView {
                         Text(String(cString:LumaOptions())).font(.caption.monospaced()).textSelection(.enabled)
                     }.frame(height:90)
                 }.font(.caption)
-                #endif
             } else if engine == 1 {
                 ForEach(0..<4,id:\.self) { n in
                     Button {
@@ -67,7 +63,6 @@ extension Studio {
                 Slider(value:$factor,in:0.05...3)
                 Text("\(Int(model.doc.size.width*factor)) × \(Int(model.doc.size.height*factor)) px")
             }
-            #if os(iOS)
             if !transcript.isEmpty {
                 Text(transcript).font(.caption.monospaced()).foregroundStyle(Color.orange).lineLimit(4)
             }
@@ -78,10 +73,6 @@ extension Studio {
                 Button("批处理") { dismissThen { syncing = false; batchPhotos = []; showBatch = true } }.buttonStyle(.glass)
                 Button("运行") { runPipeline() }.buttonStyle(.glassProminent)
             }
-            #else
-            Text("此预览不加载本机 C / C++ 库。请在 iOS 运行。")
-                .font(.caption).opacity(0.75)
-            #endif
         }
     }
 }

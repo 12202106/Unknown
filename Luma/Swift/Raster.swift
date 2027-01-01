@@ -1,9 +1,7 @@
 import Foundation
 import SwiftUI
 import CoreGraphics
-#if os(iOS)
 import UIKit
-#endif
 
 struct Proof {
     var image: Image
@@ -51,7 +49,6 @@ extension Layer {
         let cost: Int
     }
     private var entries = [Entry]()
-    #if os(iOS)
     // A single scaled source buffer avoids repeatedly decoding a full PNG
     // during a slider gesture. It is never written into an exported layer.
     struct Input {
@@ -63,22 +60,14 @@ extension Layer {
         let pixels: Data
     }
     private var lastSource: Input?
-    #else
-    private let sample = Data(base64Encoded:Sample.str)
-    #endif
 
     func render(_ layer:Layer, scale:CGFloat, thumbnail:Bool = false, fast:Bool = false, warnings:Bool = false) -> Proof? {
         guard layer.hasPhoto else { return nil }
-        #if os(iOS)
         let edge = thumbnail ? 80 : (fast ? 512 : (scale >= 1 ? 8192 : 1152))
-        #else
-        let edge = thumbnail ? 80 : 160
-        #endif
         if let previous = entries.first(where:{
             $0.id == layer.id && $0.kind == layer.kind && $0.edge == edge && $0.warnings == warnings &&
             $0.grade == layer.grade && $0.masks == layer.masks && $0.patches == layer.repairs && $0.source == layer.photo
         }) { return previous.proof }
-        #if os(iOS)
         let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
         guard let space = CGColorSpace(name:CGColorSpace.sRGB) else { return nil }
         var data: Data
@@ -108,24 +97,6 @@ extension Layer {
                 lastSource = Input(id:layer.id,source:layer.photo,edge:edge,width:w,height:h,pixels:data)
             }
         }
-        #else
-        guard layer.kind == .summit, let sample else { return nil }
-        let space = CGColorSpaceCreateDeviceRGB()
-        let format = CGImageAlphaInfo.premultipliedLast.rawValue
-        let step = thumbnail ? 8 : 1
-        let w = 128/step, h = 160/step
-        var data = sample
-        if thumbnail {
-            data = Data(count:4*w*h)
-            data.withUnsafeMutableBytes { (raw:UnsafeMutableRawBufferPointer) in
-                sample.withUnsafeBytes { (source:UnsafeRawBufferPointer) in
-                    let out = raw.bindMemory(to:UInt32.self)
-                    let src = source.bindMemory(to:UInt32.self)
-                    for y in 0..<h { for x in 0..<w { out[y*w+x] = src[(y*128+x)*step] } }
-                }
-            }
-        }
-        #endif
 
         let bins = data.withUnsafeMutableBytes { (raw:UnsafeMutableRawBufferPointer) -> [[Int]] in
             let ptr = raw.bindMemory(to:UInt8.self).baseAddress!
@@ -181,16 +152,7 @@ extension Layer {
         if self.grade.enabled && self.grade != Grade() {
             grade.profileSettings?.process(ptr,w*h)
             self.grade.table.withUnsafeBufferPointer { lut in
-                #if os(iOS)
                 LumaGrade(ptr,w*h,lut.baseAddress)
-                #else
-                for i in 0..<(w*h) {
-                    let n = 4*i
-                    ptr[n] = lut[Int(ptr[n])]
-                    ptr[n+1] = lut[256+Int(ptr[n+1])]
-                    ptr[n+2] = lut[512+Int(ptr[n+2])]
-                }
-                #endif
             }
             self.grade.detailSettings?.process(ptr,w,h)
             if let m = self.grade.mixer, m != Mixer() { Developer(m).process(ptr,w,h) }

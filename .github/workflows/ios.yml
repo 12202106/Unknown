@@ -22,6 +22,8 @@ jobs:
       - name: Check Swift and the native bridge
         run: |
           xcrun --sdk iphoneos swiftc -typecheck -swift-version 5 -parse-as-library -module-name Luma -target arm64-apple-ios26.5 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header Luma/Imaging/LumaMagick.h Luma/Swift/*.swift
+      - name: Test color processing and adjustment controls
+        run: scripts/test-editor.sh
       - name: Compile for iOS
         run: |
           test "$(xcrun --sdk iphoneos --show-sdk-version)" = 26.5
@@ -53,14 +55,31 @@ jobs:
         with:
           name: Luma-Apple-Silicon-Simulator
           path: Luma-Simulator.zip
+  screens:
+    needs: simulator
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Luma-Apple-Silicon-Simulator
       - name: Capture native screens
-        timeout-minutes: 8
-        run: scripts/simulator-snapshots.sh
+        timeout-minutes: 16
+        run: |
+          ditto -xk Luma-Simulator.zip .build/products/Release-iphonesimulator
+          scripts/simulator-snapshots.sh ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Luma-Screens
-          path: .build/screens/*.png
+          name: Luma-Screens-${{ matrix.device }}
+          path: .build/screens/
           if-no-files-found: warn
   prerelease:
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && contains(github.ref_name, '-beta.')

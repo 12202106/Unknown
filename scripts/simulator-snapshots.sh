@@ -27,7 +27,9 @@ if ! test -s .build/devices.tsv; then
   exit 1
 fi
 while IFS=$'\t' read -r kind device name; do
+    if [[ -n "${1:-}" && "$kind" != "$1" ]]; then continue; fi
     echo "Capturing $name"
+    codesign --force --sign - --timestamp=none "$app"
     xcrun simctl bootstatus "$device" -b
     xcrun simctl install "$device" "$app"
     xcrun simctl status_bar "$device" override --time 09:41 --batteryState charged --batteryLevel 100
@@ -37,11 +39,18 @@ while IFS=$'\t' read -r kind device name; do
         scenes=(landscape-curve landscape-color)
     fi
     for scene in "${scenes[@]}"; do
-        launch=$(xcrun simctl launch --terminate-running-process "$device" studio.luma.editor -LumaScene "$scene" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN)
+        prefix="$PWD/.build/screens/$kind-$scene"
+        launch=$(xcrun simctl launch --stdout="$prefix.out" --stderr="$prefix.err"  --terminate-running-process "$device" studio.luma.editor -LumaScene "$scene" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN)
         echo "$launch"
-        sleep 5
-        kill -0 "${launch##* }"
-        xcrun simctl io "$device" screenshot ".build/screens/$kind-$scene.png"
+        sleep 8
+        xcrun simctl io "$device" screenshot "$prefix.png"
+        if ! kill -0 "${launch##* }" 2>/dev/null; then
+            sleep 4
+            tail -60 "$prefix.err" || true
+            find "$HOME/Library/Logs/DiagnosticReports" -name 'Luma*.ips' -exec cp {} .build/screens/ \; || true
+            xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "Luma" OR eventMessage CONTAINS "studio.luma.editor"' | tail -100 > "$prefix.log" || true
+            exit 1
+        fi
     done
     xcrun simctl status_bar "$device" clear
     xcrun simctl shutdown "$device"
