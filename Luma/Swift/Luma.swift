@@ -15,10 +15,41 @@ struct Luma: App {
     }
 }
 
-enum Panel { case file, layers, color, text, effects, size, pro, terminal, tune, history, transform }
+enum Panel { case file, layers, color, text, effects, size, pro, terminal, tune, history, transform, rename }
 
 struct Studio: View {
+    #if !os(iOS)
+    @State var sampleReady = false
+    #endif
     @State var model = Editor()
+    @State var developing = true
+    @State var section = DevelopSection.light
+    @State var currentBand = 1
+    @State var wheel = 0
+    @State var split: CGFloat = 0.5
+    @State var maskIndex = 0
+    @State var maskDrag = false
+    @State var subtract = false
+    @State var brushRadius = 0.06
+    @State var savedLooks: [Look] = []
+    @State var copiedGrade: Grade?
+    @State var renameValue = ""
+    @State var showOverlay = true
+    @State var cropAspect: CGFloat = 0
+    @State var eyedropper = false
+    @State var sampled: PixelSample?
+    @State var clipWarning = false
+    @State var sampleAnchor: CGPoint?
+    @State var choosingAnchor = true
+    @State var stamping = false
+    @State var healing = true
+    @State var healingRadius = 0.04
+    @State var healingOpacity = 1.0
+    @State var healingSoftness = 0.45
+    @State var nextLook = 1
+    @State var movingOrigin = false
+    @State var movingEnd = false
+    @State var previousDab: CGPoint?
     @State var panel: Panel?
     @State var textValue = ""
     @State var textSize: CGFloat = 88
@@ -96,47 +127,63 @@ struct Studio: View {
                 } catch is CancellationError {} catch { model.notice = "自动存储失败，请导出工程" }
             }
         #else
-        workspace
+        // Initialize the browser's pixel buffer separately from the first
+        // SwiftUI layout. Native devices use their asset catalog directly.
+        if sampleReady {
+            workspace
+        } else {
+            ZStack {
+                rgb(0x101216).ignoresSafeArea()
+                VStack(spacing:18) {
+                    Text("Luma").font(.system(size:31,weight:.bold)).foregroundStyle(.white)
+                    ProgressView().tint(violet)
+                    Text("正在加载摄影样片").font(.caption).foregroundStyle(.white.opacity(0.7))
+                }
+            }.task {
+                try? await Task.sleep(for:.milliseconds(200))
+                _ = PhotoCache.shared.render(model.doc.active,scale:0.5)
+                try? await Task.sleep(for:.milliseconds(120))
+                sampleReady = true
+            }
+        }
         #endif
     }
 
     var workspace: some View {
         ZStack {
-            LinearGradient(colors: [rgb(0x29283a),rgb(0x14141b),rgb(0x101116),rgb(0x212032)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            rgb(0x0d0e10).ignoresSafeArea()
             GeometryReader { geometry in
                 let landscape = geometry.size.width > geometry.size.height
                 let wide = geometry.size.width >= 810 && geometry.size.height >= 510
                 let short = landscape && geometry.size.height < 510
-                VStack(spacing: short ? 3 : 9) {
-                    header
-                    if panel == .tune {
-                        gradingWorkspace(size:geometry.size)
+                VStack(spacing:0) {
+                    topBar(width:geometry.size.width)
+                    if developing {
+                        develop(size:geometry.size)
                     } else {
-                    HStack(spacing: 10) {
-                        VStack(spacing: 6) {
-                            if wide && !hidePanels && inspector != 1 { properties }
-                            stage
-                            if !short { info }
-                            if !wide && !short && panel != .tune { properties }
-                        }
-                        if wide && !hidePanels {
-                            toolRail
-                            inspectorPanel.frame(width:geometry.size.width>980 ? 320 : 279)
-                                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
-                        } else if landscape && !wide {
-                            compactRail
-                        }
-                    }
-                    if !wide && !landscape { dock }
-                    if short && landscape { properties }
+                        HStack(spacing:6) {
+                            VStack(spacing:3) {
+                                if wide && !hidePanels { properties }
+                                stage
+                                if !short { info }
+                                if !wide && !short { properties }
+                            }
+                            if wide && !hidePanels {
+                                toolRail
+                                inspectorPanel.frame(width:geometry.size.width>980 ? 310 : 262)
+                                    .glassEffect(.regular,in:RoundedRectangle(cornerRadius:20))
+                            } else if landscape && !wide {
+                                compactRail
+                            }
+                        }.padding(.horizontal,8)
+                        if !wide && !landscape { dock.padding(.horizontal,10) }
+                        if short { properties }
                     }
                 }
-                .padding(.horizontal, wide ? 14 : 10)
-                .padding(.vertical, short ? 2 : 9)
-                .frame(width: geometry.size.width, height: geometry.size.height)
+                .padding(.bottom,short ? 0 : 4)
+                .frame(width:geometry.size.width,height:geometry.size.height)
                 .disabled(busy)
-                if let panel, panel != .tune {
+                if let panel {
                     overlay(panel, size: geometry.size)
                 }
             }
@@ -175,33 +222,14 @@ struct Studio: View {
 
     func openConsole() {
         if model.doc.active.kind == .ink && model.doc.active.strokes.isEmpty,
-           let i = model.doc.layers.lastIndex(where: { ($0.kind == .alpine || $0.kind == .photo) && $0.visible }) {
+           let i = model.doc.layers.lastIndex(where: { $0.hasPhoto && $0.visible }) {
             model.doc.index = i
         }
         transcript = ""
         panel = .terminal
     }
 
-    var header: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                Button { panel = .file } label: {
-                    HStack(spacing: 5) {
-                        Glyph(name:"square.stack.3d.up.fill").foregroundStyle(violet)
-                        Text(model.doc.name).lineLimit(1).font(.system(size: 16,weight:.semibold))
-                        Image(systemName: "chevron.down").font(.caption2).opacity(0.7)
-                    }
-                    .padding(.horizontal, 9).frame(height: 44).contentShape(Capsule())
-                }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
-                Spacer(minLength: 0)
-                icon("slider.horizontal.3","曲线调色") { if panel == .tune { panel = nil } else { openGrading() } }
-                    .glassEffect(.regular.interactive(),in:Circle())
-                icon("terminal","命令面板") { openConsole() }
-                    .glassEffect(.regular.interactive(),in:Circle())
-                HStack(spacing: 0) {
-                    icon("arrow.uturn.backward","撤销", disabled:model.past.isEmpty) { model.undo() }
-                    icon("arrow.uturn.forward","重做", disabled:model.future.isEmpty) { model.undo(true) }
-                }.padding(.horizontal, 3).glassEffect(.regular, in: Capsule())
+    var exportControl: some View {
                 #if os(iOS)
                 Menu {
                     Button("导出 PNG") { export(.png) }
@@ -216,15 +244,13 @@ struct Studio: View {
                 icon("square.and.arrow.up","导出") { model.notice = "图片和工程导出需要 iOS 文件选择器。" }
                     .glassEffect(.regular.tint(violet.opacity(0.7)).interactive(), in: Circle())
                 #endif
-            }
-        }
     }
 
     var info: some View {
         HStack(spacing: 8) {
             Text("\(Int(model.doc.size.width)) × \(Int(model.doc.size.height)) px")
             Text("·")
-            Text(model.doc.active.name).lineLimit(1)
+            Text(model.doc.active.title).lineLimit(1)
             Spacer()
             Button { model.fit() } label: {
                 HStack(spacing: 6) {
@@ -237,6 +263,18 @@ struct Studio: View {
         .foregroundStyle(.white.opacity(0.64)).padding(.horizontal, 9)
     }
 
+    var quickProof:Bool { sliderActive || trackingPoint != nil || maskDrag || stamping }
+
+    var displayDoc: Project {
+        #if !os(iOS)
+        // The preview marshals pixels to a browser. Keep the photograph
+        // stable during precision drags and commit the result on release.
+        if (sliderActive || trackingPoint != nil || maskDrag || stamping),
+           let original = model.past.last, original.active.id == model.doc.active.id { return original }
+        #endif
+        return model.doc
+    }
+
     var stage: some View {
         GeometryReader { proxy in
             let fit = min((proxy.size.width-8)/model.doc.size.width, (proxy.size.height-8)/model.doc.size.height)
@@ -246,16 +284,11 @@ struct Studio: View {
             let origin = CGPoint(x: center.x-size.width/2, y: center.y-size.height/2)
             ZStack {
                 Color.clear
-                Artboard(project:model.doc, scale:scale, draft:draft,
-                         translation: model.tool == .move ? translation : .zero)
+                Artboard(project:displayDoc, scale:scale, draft:draft,
+                         translation: model.tool == .move ? translation : .zero,
+                         fast:quickProof,warnings:developing && clipWarning && !compare)
                     .background(Checker())
-                    .shadow(color:.black.opacity(0.48),radius:14,y:7)
-                    .overlay {
-                        if let rect = dragBox ?? model.selection {
-                            rect.path(scale).stroke(.black,lineWidth:2)
-                            rect.path(scale).stroke(.white,style: StrokeStyle(lineWidth:1.5,dash:[5,4]))
-                        }
-                    }
+                    .overlay { stageOverlay(scale:scale,size:size) }
                     .offset(model.pan)
                     .offset(model.tool == .hand ? translation : .zero)
             }
@@ -280,6 +313,19 @@ struct Studio: View {
                 guard pinch == 1 else { return }
                 let start = point(value.startLocation,origin,scale)
                 let p = point(value.location,origin,scale)
+                if developing && compare {
+                    split = min(0.98,max(0.02,p.x/model.doc.size.width))
+                    return
+                }
+                if developing && eyedropper { return }
+                if developing && section == .heal {
+                    if model.doc.active.editable { paintRepair(p) }
+                    return
+                }
+                if developing && section == .local && !compare && model.doc.active.editable {
+                    movePin(start:start,current:p)
+                    return
+                }
                 switch model.tool {
                 case .hand: translation = value.translation
                 case .move:
@@ -297,7 +343,7 @@ struct Studio: View {
                     dragBox?.points.append(q)
                     if let box = dragBox?.bounds { dragBox?.bounds = box.union(CGRect(origin:q,size:.zero)) }
                 case .crop, .select, .shape, .gradient:
-                    let box = CGRect(x:min(start.x,p.x), y:min(start.y,p.y),width:abs(start.x-p.x),height:abs(start.y-p.y))
+                    let box = drawRect(start,p)
                     let area = box.intersection(model.doc.frame)
                     dragBox = area.isEmpty ? nil : Region(bounds:area)
                 default: break
@@ -305,6 +351,18 @@ struct Studio: View {
             }
             .onEnded { value in
                 defer { translation = .zero; draft = nil; dragBox = nil }
+                if developing && compare { return }
+                if developing && eyedropper && pinch == 1 {
+                    readColor(point(value.location,origin,scale))
+                    return
+                }
+                if developing && section == .heal {
+                    if stamping { model.revision += 1 }
+                    if sampleAnchor != nil { choosingAnchor = false }
+                    stamping = false
+                    return
+                }
+                if maskDrag { maskDrag = false; model.revision += 1; return }
                 guard pinch == 1 else { return }
                 switch model.tool {
                 case .brush, .eraser, .move:

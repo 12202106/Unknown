@@ -51,8 +51,9 @@ struct Grade: Codable, Equatable {
     var warmth = 0.0
     var tint = 0.0
     var enabled = true
+    var mixer: Mixer?
     var valid: Bool {
-        curves.count == 4 && curves.allSatisfy { $0.valid } && abs(exposure) <= 4 &&
+        (mixer?.valid ?? true) && curves.count == 4 && curves.allSatisfy { $0.valid } && abs(exposure) <= 4 &&
         [highlights,shadows,whites,blacks,warmth,tint].allSatisfy { abs($0) <= 1 }
     }
 
@@ -80,68 +81,5 @@ struct Grade: Codable, Equatable {
             for i in 0..<256 { bytes.append(UInt8(map(i,c))) }
         }
         return bytes
-    }
-}
-
-extension Layer {
-    var hasPhoto: Bool { kind == .alpine || kind == .photo }
-    #if os(iOS)
-    var original: UIImage? {
-        if kind == .alpine { return UIImage(named:"Alpine") }
-        if let photo { return UIImage(data:photo) }
-        return nil
-    }
-
-    func adjustedImage(scale:CGFloat) -> UIImage? {
-        guard let image = original, let cg = image.cgImage else { return nil }
-        guard grade.enabled && grade != Grade() else { return image }
-        let d = scale >= 1 ? 1 : min(1, min(1280, max(bounds.width,bounds.height)*scale*2) / CGFloat(max(cg.width,cg.height)))
-        let w = max(1,Int(CGFloat(cg.width)*d))
-        let h = max(1,Int(CGFloat(cg.height)*d))
-        let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
-        guard let space = CGColorSpace(name:CGColorSpace.sRGB),
-              let ctx = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:4*w,
-                                  space:space,bitmapInfo:format),
-              let p = ctx.data?.assumingMemoryBound(to:UInt8.self) else { return image }
-        ctx.draw(cg,in:CGRect(x:0,y:0,width:w,height:h))
-        grade.table.withUnsafeBufferPointer { table in
-            LumaGrade(p,w*h,table.baseAddress)
-        }
-        guard let output = ctx.makeImage() else { return image }
-        return UIImage(cgImage:output)
-    }
-    #endif
-
-    func distribution() -> [[Int]] {
-        var bins = Array(repeating:Array(repeating:0,count:64),count:3)
-        #if os(iOS)
-        guard let source = original?.cgImage, let space = CGColorSpace(name:CGColorSpace.sRGB) else { return bins }
-        let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
-        guard let ctx = CGContext(data:nil,width:128,height:128,bitsPerComponent:8,bytesPerRow:512,
-                                  space:space,bitmapInfo:format),
-              let p = ctx.data?.assumingMemoryBound(to:UInt8.self) else { return bins }
-        ctx.draw(source,in:CGRect(x:0,y:0,width:128,height:128))
-        let table = grade.table
-        for i in 0..<16384 where p[i*4+3] != 0 {
-            for c in 0...2 {
-                let v = min(255,Int(p[i*4+c])*255/Int(p[i*4+3]))
-                bins[c][Int(table[c*256+v])/4] += 1
-            }
-        }
-        withExtendedLifetime(ctx) {}
-        #else
-        // Sample the fallback illustration's sky and water gradients.
-        let stops = [[34,19,84],[108,37,121],[239,81,99],[255,153,42],[255,147,114],[24,124,150],[11,83,109],[18,36,67]]
-        for j in [0,1,2,4,5,6] {
-            for t in 0..<64 {
-                for c in 0..<3 {
-                    let a = stops[j][c], b = stops[j+1][c]
-                    let v = a+(b-a)*t/64
-                    bins[c][grade.map(v,c)/4] += 1
-                }
-            }
-        }
-        #endif
-        return bins
     }
 }

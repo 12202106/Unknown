@@ -66,7 +66,8 @@ struct CurvePlot: View {
 extension Studio {
     func openGrading() {
         selectPhoto()
-        panel = .tune
+        panel = nil
+        switchMode(true)
     }
     func selectPhoto() {
         if !model.doc.active.hasPhoto, let i = model.doc.layers.lastIndex(where: { $0.hasPhoto && $0.visible }) {
@@ -107,7 +108,7 @@ extension Studio {
         model.doc.active.grade.curves[channel].knots = points
     }
 
-    var curveEditor: some View {
+    func curveEditor(compact:Bool) -> some View {
         let index = min(selectedPoint,transfer.knots.count-1)
         let p = transfer.knots[index]
         return VStack(spacing:8) {
@@ -132,7 +133,7 @@ extension Studio {
                         trackingPoint = nil
                         model.revision += 1
                     })
-            }.frame(height:190)
+            }.frame(height:compact ? 150 : 200)
             LinearGradient(colors:[.black,.white],startPoint:.leading,endPoint:.trailing)
                 .frame(height:5).clipShape(Capsule())
             HStack(spacing:10) {
@@ -150,84 +151,6 @@ extension Studio {
                     selectedPoint = 2
                 }
             }.font(.caption)
-        }
-    }
-
-    func gradeSlider(_ label:String,_ key:WritableKeyPath<Grade,Double>,limit:Double = 1) -> some View {
-        let value = model.doc.active.grade[keyPath:key]
-        return VStack(spacing:0) {
-            HStack {
-                Text(label)
-                Spacer()
-                Text(limit == 1 ? "\(Int((value*100).rounded()))" : String(format:"%+.2f EV",value))
-                    .monospacedDigit().foregroundStyle(violet)
-            }.font(.system(size:12,weight:.medium))
-            Slider(value:Binding(get:{ model.doc.active.grade[keyPath:key] },set:{ newValue in
-                if !sliderActive { model.checkpoint(label); sliderActive = true }
-                model.doc.active.grade[keyPath:key] = newValue
-            }),in:-limit...limit,onEditingChanged:{ active in
-                if !active { sliderActive = false; model.revision += 1 }
-            }).controlSize(.small)
-        }
-    }
-
-    var photoTools: some View {
-        VStack(spacing:12) {
-            HStack {
-                #if os(iOS)
-                Text("RGB 直方图")
-                #else
-                Text("渐变色分布")
-                #endif
-                Spacer()
-                Button(model.doc.active.grade.enabled ? "查看原色" : "查看调整") {
-                    model.checkpoint("切换曲线与光色")
-                    model.doc.active.grade.enabled.toggle()
-                }
-            }.font(.caption)
-            Histogram(bins:model.doc.active.distribution())
-            Divider()
-            VStack(spacing:12) {
-                curveEditor
-                Divider()
-                HStack { Text("光线").font(.subheadline.bold()); Spacer() }
-                gradeSlider("曝光",\.exposure,limit:4)
-                gradeSlider("高光",\.highlights)
-                gradeSlider("阴影",\.shadows)
-                gradeSlider("白色色阶",\.whites)
-                gradeSlider("黑色色阶",\.blacks)
-                Divider()
-                HStack { Text("白平衡").font(.subheadline.bold()); Spacer() }
-                gradeSlider("色温",\.warmth)
-                gradeSlider("色调",\.tint)
-            }.disabled(!model.doc.active.grade.enabled).opacity(model.doc.active.grade.enabled ? 1 : 0.5)
-        }
-    }
-}
-
-extension Studio {
-    var gradingControls: some View {
-        VStack(spacing:0) {
-            HStack {
-                Text("调色").font(.headline)
-                Spacer()
-                Button("完成") { panel = nil }.frame(height:44)
-            }.padding(.horizontal,18)
-            ScrollView { tunePanel }
-        }.glassEffect(.regular,in:RoundedRectangle(cornerRadius:24))
-    }
-
-    @ViewBuilder func gradingWorkspace(size:CGSize) -> some View {
-        if size.width > size.height {
-            HStack(spacing:10) {
-                stage.allowsHitTesting(false)
-                gradingControls.frame(width:min(325,size.width*0.46))
-            }
-        } else {
-            VStack(spacing:8) {
-                stage.allowsHitTesting(false)
-                gradingControls.frame(height:size.height*0.53)
-            }
         }
     }
 }

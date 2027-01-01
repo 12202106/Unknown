@@ -25,6 +25,19 @@ extension Studio {
             }),in:0...1,onEditingChanged:{ dragging in
                 if !dragging { beforeOpacity = nil; model.revision += 1 }
             }).disabled(model.doc.active.locked)
+            HStack {
+                Button("重命名") { renameValue = model.doc.active.title; panel = .rename }
+                Spacer()
+                #if os(iOS)
+                Menu("合并") {
+                    Button("向下合并") { compositeLayers(mergeDown:true) }
+                        .disabled(model.doc.index == 0)
+                    Button("盖印可见图层") { compositeLayers(mergeDown:false) }
+                }
+                Spacer()
+                #endif
+                Button("变换与蒙版") { panel = .transform }
+            }.font(.system(size:13,weight:.medium))
             Divider()
             ScrollView {
                 VStack(spacing:4) {
@@ -58,7 +71,7 @@ extension Studio {
             } label: {
                 HStack(spacing:8) {
                     thumbnail(layer)
-                    Text(layer.name).font(.system(size:14)).lineLimit(1)
+                    Text(layer.title).font(.system(size:14)).lineLimit(1)
                     Spacer(minLength:0)
                 }.frame(height:48).contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -96,7 +109,7 @@ extension Studio {
             }.frame(height:128).clipShape(RoundedRectangle(cornerRadius:10))
                 .task(id: String(effect.rawValue) + ":" + String(amount)) { await refreshPreview() }
             #endif
-            Text("当前图层 · \(model.doc.active.name)").lineLimit(1).font(.subheadline)
+            Text("当前图层 · \(model.doc.active.title)").lineLimit(1).font(.subheadline)
             ForEach(0..<3,id:\.self) { row in
                 HStack(spacing:8) {
                     ForEach(0..<3,id:\.self) { col in

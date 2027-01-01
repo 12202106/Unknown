@@ -95,7 +95,7 @@ extension Studio {
                 if engine == 0 { saveRecipe() }
                 transcript = ""
                 panel = nil
-                model.tool = .move
+                switchMode(developing)
             } catch { transcript = error.localizedDescription }
         }
     }

@@ -14,7 +14,7 @@ extension FocusedValues {
 }
 
 enum WorkspaceAction {
-    case new, open, save, png, undo, redo, copyLayer, addLayer, clear, all, fit, panels
+    case merge, stamp, new, open, save, png, undo, redo, copyLayer, addLayer, clear, all, fit, panels
     case tool(Tool), panel(Panel)
 }
 
@@ -35,6 +35,8 @@ struct WorkbenchCommands: Commands {
         CommandMenu("图层") {
             Button("新建图层") { act?(.addLayer) }.keyboardShortcut("n",modifiers:[.command,.shift])
             Button("复制图层") { act?(.copyLayer) }.keyboardShortcut("j")
+            Button("向下合并") { act?(.merge) }.keyboardShortcut("e")
+            Button("盖印可见图层") { act?(.stamp) }.keyboardShortcut("e",modifiers:[.command,.shift,.option])
             Button("变换与蒙版") { act?(.panel(.transform)) }.keyboardShortcut("t")
             Button("无损调色") { act?(.panel(.tune)) }
             Button("历史记录") { act?(.panel(.history)) }
@@ -61,19 +63,26 @@ extension Studio {
     func dispatch(_ action: WorkspaceAction) {
         guard !busy && panel == nil else { return }
         switch action {
+        case .merge: compositeLayers(mergeDown:true)
+        case .stamp: compositeLayers(mergeDown:false)
         case .new: panel = .size
         case .open: importingLayer = false; showPhotos = true
         case .save: export(.json)
         case .png: export(.png)
-        case .undo: model.undo()
-        case .redo: model.undo(true)
-        case .addLayer: model.add(Layer(name:"图层 \(model.doc.layers.count+1)",kind:.ink,bounds:model.doc.frame))
-        case .copyLayer: model.duplicate()
+        case .undo: navigateHistory(false)
+        case .redo: navigateHistory(true)
+        case .addLayer: switchMode(false); model.add(Layer(name:"图层 \(model.doc.layers.count+1)",kind:.ink,bounds:model.doc.frame))
+        case .copyLayer:
+            switchMode(false)
+            if model.selection != nil { copySelection() } else { model.duplicate() }
         case .clear: model.selection = nil
         case .all: model.selection = Region(bounds:model.doc.frame)
         case .fit: model.fit()
         case .panels: hidePanels.toggle()
-        case .panel(let value): panel = value
+        case .panel(let value):
+            if value == .tune { openGrading() }
+            else if value == .terminal { openConsole() }
+            else { panel = value }
         case .tool(let value): choose(value)
         }
     }

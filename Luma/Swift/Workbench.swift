@@ -37,7 +37,7 @@ extension Studio {
             Divider()
             HStack(spacing:3) {
                 ForEach(0..<4,id:\.self) { n in
-                    Button { inspector = n; if n == 1 { selectPhoto() } } label: {
+                    Button { inspector = n; if n == 1 { openGrading() } } label: {
                         Text(["图层","调色","历史","变换"][n]).font(.system(size:14,weight:.medium))
                             .frame(maxWidth:.infinity).frame(height:34)
                             .background(n == inspector ? violet.opacity(0.3) : Color.clear,in:Capsule())
@@ -63,7 +63,7 @@ extension Studio {
             Divider().padding(.vertical,6)
                 layerPanel
             }
-            if inspector == 1 { ScrollView { tunePanel } }
+            if inspector == 1 { layerPanel }
             if inspector == 2 { historyPanel }
             if inspector == 3 { ScrollView { transformPanel } }
         }.padding(.vertical,8)
@@ -87,7 +87,8 @@ extension Studio {
                 }
             }
             line("变换与蒙版","square.on.square") { panel = .transform }
-            line("曲线、光色与投影","slider.horizontal.3") { openGrading() }
+            line("调色工作区","slider.horizontal.3") { openGrading() }
+            line("图层效果与投影","square.3.layers.3d") { panel = .tune }
             line("历史记录","arrow.uturn.backward") { panel = .history }
             line("离线命令与引擎","terminal") { openConsole() }
         }.padding(16)
@@ -101,7 +102,12 @@ extension Studio {
                 VStack(spacing:4) {
                     ForEach(Array(states.indices.reversed()),id:\.self) { index in
                         let delta = index-model.past.count
-                        Button { model.jump(delta) } label: {
+                        Button {
+                            model.jump(delta)
+                            if developing && !model.doc.active.hasPhoto { switchMode(false) }
+                            maskIndex = 0
+                            panel = nil
+                        } label: {
                             HStack {
                                 Text("\(index+1)").font(.caption).monospacedDigit().opacity(0.6)
                                 Text(states[index].lastAction).lineLimit(1)
@@ -133,9 +139,10 @@ extension Studio {
 
     var tunePanel: some View {
         VStack(spacing:8) {
-            Text(model.doc.active.name).font(.caption).lineLimit(1).foregroundStyle(violet)
+            heading("图层效果")
+            Text(model.doc.active.title).font(.caption).lineLimit(1).foregroundStyle(violet)
             if model.doc.active.hasPhoto {
-                photoTools.disabled(!model.doc.active.editable)
+                Button("打开照片调色") { openGrading() }
             } else {
                 Button("选择照片层以调整曲线") { selectPhoto() }
             }
@@ -160,7 +167,7 @@ extension Studio {
     var transformPanel: some View {
         VStack(spacing:10) {
             heading("变换与蒙版")
-            Text(model.doc.active.name).foregroundStyle(violet).lineLimit(1)
+            Text(model.doc.active.title).foregroundStyle(violet).lineLimit(1)
             VStack(spacing:12) {
                 HStack {
                     Button("缩小") { model.resizeActive(0.9) }
@@ -177,6 +184,13 @@ extension Studio {
                 Divider()
                 line("从选区建立蒙版","rectangle.dashed") { model.makeMask() }
                 if model.doc.active.maskRegion != nil {
+                    HStack {
+                        Text("羽化 \(Int(model.doc.active.maskFeather ?? 0)) px").font(.caption)
+                        Slider(value:Binding(get:{ model.doc.active.maskFeather ?? 0 },set:{ value in
+                            editStart("图层蒙版羽化")
+                            model.doc.active.maskFeather = value
+                        }),in:0...160,onEditingChanged:{ if !$0 { editEnd() } })
+                    }
                     line("反转蒙版","arrow.uturn.backward") {
                         model.checkpoint("反转蒙版"); model.doc.active.inverted.toggle()
                     }

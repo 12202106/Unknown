@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-let violet = Color(red: 0.72, green: 0.65, blue: 1)
+let violet = Color(red: 0.37, green: 0.72, blue: 1)
 let palette: [UInt32] = [0xff725e, 0xffb64f, 0xffea97, 0x59e1ba, 0x53bcfe, 0x8471fc, 0xe480ed, 0xfff3d5, 0xffffff, 0x12142a]
 
 func rgb(_ value: UInt32) -> Color {
@@ -34,10 +34,15 @@ enum Tool: String, CaseIterable {
 
 enum Blend: String, Codable, CaseIterable {
     case normal = "正常", multiply = "正片叠底", screen = "滤色", overlay = "叠加"
+    case burn = "颜色加深", dodge = "颜色减淡", hard = "强光", exclusion = "排除"
     case dark = "变暗", light = "变亮", soft = "柔光", difference = "差值"
     var mode: BlendMode {
         switch self {
         case .normal: return .normal
+        case .burn: return .colorBurn
+        case .dodge: return .colorDodge
+        case .hard: return .hardLight
+        case .exclusion: return .exclusion
         case .multiply: return .multiply
         case .screen: return .screen
         case .overlay: return .overlay
@@ -65,7 +70,7 @@ struct Stroke: Codable {
 }
 
 struct Layer: Identifiable, Codable {
-    enum Kind: String, Codable { case photo, alpine, text, ink, birds, fill, gradient, shape }
+    enum Kind: String, Codable { case photo, summit, alpine, text, ink, birds, fill, gradient, shape }
     var id = UUID()
     var name: String
     var kind: Kind
@@ -86,8 +91,13 @@ struct Layer: Identifiable, Codable {
     var maskRegion: Region?
     var inverted = false
     var maskOff = false
+    var maskFeather: CGFloat?
     var tone = Tone()
     var grade = Grade()
+    var corrections: [Correction]?
+    var retouch: [RepairStroke]?
+    var alias: String?
+    var title: String { alias ?? name }
     var editable: Bool { visible && !locked }
 
     mutating func translate(_ by: CGSize) {
@@ -112,6 +122,13 @@ struct Project: Codable {
     }
     var frame: CGRect { CGRect(origin: .zero, size: size) }
 
+    static func summit() -> Project {
+        let frame = CGRect(x:0,y:0,width:1122,height:1402)
+        return Project(name:"山谷晨雾",size:frame.size,layers:[
+            Layer(name:"晨雾",kind:.summit,bounds:frame)
+        ], index:0)
+    }
+
     static func alpine() -> Project {
         let frame = CGRect(x: 0, y: 0, width: 1080, height: 1350)
         return Project(name: "阿尔卑斯山", size: frame.size, layers: [
@@ -135,10 +152,10 @@ struct Project: Codable {
 }
 
 struct Editor {
-    var doc = Project.alpine()
+    var doc = Project.summit()
     var past: [Project] = []
     var future: [Project] = []
-    var tool = Tool.brush
+    var tool = Tool.hand
     var color = palette[0]
     var width: CGFloat = 36
     var opacity = 1.0
@@ -195,7 +212,7 @@ struct Editor {
     mutating func duplicate() {
         var layer = doc.active
         layer.id = UUID()
-        if layer.kind != .text { layer.name += " 副本" }
+        layer.alias = layer.title+" 副本"
         layer.locked = false
         add(layer)
     }
@@ -290,6 +307,7 @@ extension Editor {
         checkpoint("从选区创建蒙版")
         doc.active.maskRegion = selection
         doc.active.maskOff = false
+        doc.active.maskFeather = nil
         doc.active.inverted = false
         self.selection = nil
     }

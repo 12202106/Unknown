@@ -6,10 +6,11 @@ import UIKit
 
 extension Studio {
     func choose(_ tool: Tool) {
+        if developing { switchMode(false) }
         model.tool = tool
         if tool == .adjust {
             if model.doc.active.kind == .ink && model.doc.active.strokes.isEmpty,
-               let i = model.doc.layers.lastIndex(where: { ($0.kind == .alpine || $0.kind == .photo) && $0.editable }) { model.doc.index = i }
+               let i = model.doc.layers.lastIndex(where: { $0.hasPhoto && $0.editable }) { model.doc.index = i }
             panel = .effects
         }
         if tool == .type { showText(at: nil) }
@@ -99,11 +100,11 @@ extension Studio {
                 Button("从选区创建") { model.makeMask() }
                 Button("管理蒙版") { panel = .transform }
             case .select, .crop, .lasso:
-                Text(model.selection == nil ? "拖动框选范围" : "已框选")
+                if model.tool == .crop { aspectMenu } else { Text(model.selection == nil ? "拖动选区" : "已选") }
                 Button("取消") { model.selection = nil }
                 if model.tool == .crop { Button("裁剪") { model.crop() } }
                 else {
-                    Button("画笔") { model.tool = .brush }
+                    Button("通过拷贝") { copySelection() }
                     Button("蒙版") { model.makeMask() }
                 }
             case .type:
@@ -130,7 +131,7 @@ extension Studio {
         ZStack(alignment:size.width > size.height ? .trailing : .bottom) {
             Color.black.opacity(0.42).ignoresSafeArea().onTapGesture { panel = nil }
             Group {
-                if size.height < 480 && current != .layers {
+                if size.height < 590 && current != .layers && current != .history {
                     ScrollView { contents(current,size:size) }.frame(height:size.height-24)
                 } else { contents(current,size:size) }
             }
@@ -144,6 +145,7 @@ extension Studio {
     @ViewBuilder func contents(_ current:Panel,size:CGSize) -> some View {
                 switch current {
                 case .layers: layerPanel.frame(height:min(470,size.height-20))
+                case .rename: renamePanel
                 case .file: filePanel
                 case .color: colorPanel
                 case .text: typePanel
@@ -187,7 +189,8 @@ extension Studio {
             line("置入照片为图层","photo.badge.plus") { importingLayer = true; panel = nil; showPhotos = true }
             line("打开分层工程","folder") { panel = nil; showFiles = true }
             #endif
-            line("打开示例海报","mountain.2") { model.replace(.alpine()); panel = nil }
+            line("打开摄影样片","mountain.2") { model.replace(.summit()); panel = nil; switchMode(true) }
+            line("打开示例海报","mountain.2") { model.replace(.alpine()); panel = nil; switchMode(false) }
             line("适合屏幕","viewfinder") { model.fit(); panel = nil }
         }.padding(18)
     }
@@ -203,7 +206,7 @@ extension Studio {
     }
 
     func new(_ w: CGFloat,_ h: CGFloat) {
-        model.replace(.blank(width:w,height:h))
+        model.replace(.blank(width:w,height:h)); switchMode(false)
         panel = nil
     }
 

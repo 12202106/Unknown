@@ -52,7 +52,7 @@ actor Storage {
               Set(doc.layers.map(\.id)).count == doc.layers.count else { throw StudioError.invalid }
         for layer in doc.layers {
             let r = layer.bounds
-            guard layer.grade.valid, r.width > 0, r.height > 0, max(r.width,r.height) <= 20000,
+            guard (0...160).contains(layer.maskFeather ?? 0), layer.repairs.count <= 64, layer.repairs.allSatisfy(\.valid), layer.masks.count <= 8, layer.masks.allSatisfy(\.valid), layer.grade.valid, r.width > 0, r.height > 0, max(r.width,r.height) <= 20000,
                   abs(r.midX) < 1e7, abs(r.midY) < 1e7,
                   (0...1).contains(layer.opacity), (0...10000).contains(layer.fontSize),
                   layer.name.count <= 512, abs(layer.tracking) <= 10000 else { throw StudioError.invalid }
@@ -111,8 +111,13 @@ extension Studio {
         guard !restored else { return }
         restored = true
         recent = UserDefaults.standard.stringArray(forKey:"recipes") ?? []
+        if let data = UserDefaults.standard.data(forKey:"looks"),
+           let looks = try? JSONDecoder().decode([Look].self,from:data) {
+            savedLooks = Array(looks.filter { $0.grade.valid }.prefix(12))
+            nextLook = max(1,UserDefaults.standard.integer(forKey:"nextLook"))
+        }
         if FileManager.default.fileExists(atPath:Storage.url.path) {
-            do { model.doc = try Storage.load(Storage.url) }
+            do { model.doc = try Storage.load(Storage.url); switchMode(model.doc.active.hasPhoto) }
             catch { model.notice = "无法恢复上次的画布" }
         }
     }
@@ -131,9 +136,10 @@ extension Studio {
                                           y:(model.doc.size.height-size.height*s)/2,
                                           width:size.width*s,height:size.height*s)
                     model.add(layer)
-                    model.tool = .move
+                    switchMode(false)
                 } else {
                     model.replace(Project(name:"照片",size:size,layers:[layer],index:0))
+                    switchMode(true)
                 }
             } catch { model.notice = error.localizedDescription }
         }
@@ -144,7 +150,7 @@ extension Studio {
         busy = true
         Task { @MainActor in
             defer { busy = false }
-            do { model.replace(try await Task.detached { try Storage.load(url) }.value) }
+            do { model.replace(try await Task.detached { try Storage.load(url) }.value); switchMode(model.doc.active.hasPhoto) }
             catch { model.notice = StudioError.invalid.localizedDescription }
         }
     }
@@ -194,6 +200,42 @@ extension Studio {
                                          opacity:layer.opacity,blend:layer.blend,photo:data)
             } catch { model.notice = error.localizedDescription }
         }
+    }
+}
+#endif
+
+#if os(iOS)
+extension Studio {
+    // Render the composite at document resolution, independent of zoom.
+    func compositeLayers(mergeDown: Bool) {
+        var snapshot = model.doc
+        let index = snapshot.index
+        let title = mergeDown ? "向下合并" : "盖印可见图层"
+        if mergeDown {
+            guard index>0, snapshot.active.editable, snapshot.layers[index-1].editable else {
+                model.notice = "请先显示并解锁相邻的两个图层"
+                return
+            }
+            snapshot.layers = [snapshot.layers[index-1],snapshot.active]
+            snapshot.index = 1
+        } else {
+            guard snapshot.layers.count<32 else { model.notice = "最多支持 32 个图层"; return }
+            guard snapshot.layers.contains(where:{ $0.visible }) else { return }
+        }
+        let renderer = ImageRenderer(content:Artboard(project:snapshot,scale:1))
+        renderer.scale = 1
+        guard let png = renderer.uiImage?.pngData() else { model.notice = StudioError.failed.localizedDescription; return }
+        let result = Layer(name:title,kind:.photo,bounds:model.doc.frame,photo:png)
+        model.checkpoint(title)
+        if mergeDown {
+            model.doc.layers.replaceSubrange((index-1)...index,with:[result])
+            model.doc.index = index-1
+        } else {
+            model.doc.layers.append(result)
+            model.doc.index = model.doc.layers.count-1
+        }
+        model.selection = nil
+        switchMode(false)
     }
 }
 #endif

@@ -9,6 +9,8 @@ struct Artboard: View {
     let scale: CGFloat
     var draft: Stroke? = nil
     var translation: CGSize = .zero
+    var fast = false
+    var warnings = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -16,7 +18,7 @@ struct Artboard: View {
             ForEach(project.layers) { layer in
                 if layer.visible {
                     let current = layer.id == project.active.id
-                    Plane(layer: layer, scale: scale, draft: current ? draft : nil)
+                    Plane(layer: layer, scale: scale, draft: current ? draft : nil,fast:current && fast,warnings:current && warnings)
                         .frame(width: project.size.width*scale, height: project.size.height*scale)
                         .compositingGroup()
                         .opacity(layer.opacity)
@@ -37,6 +39,9 @@ struct Plane: View {
     var scale: CGFloat
     var draft: Stroke? = nil
 
+    var fast = false
+    var warnings = false
+
     @ViewBuilder var base: some View {
         switch layer.kind {
         case .fill: rgb(layer.color)
@@ -45,12 +50,14 @@ struct Plane: View {
         case .shape:
             if layer.oval { Ellipse().fill(rgb(layer.color)) }
             else { Rectangle().fill(rgb(layer.color)) }
-        case .alpine:
-            #if os(iOS)
-            if let image = layer.adjustedImage(scale:scale) { Image(uiImage:image).resizable() }
-            #else
-            MountainPrint(grade:layer.grade)
-            #endif
+        case .alpine, .summit, .photo:
+            if let raster = PhotoCache.shared.render(layer, scale:scale,fast:fast,warnings:warnings) {
+                raster.image
+            } else {
+                #if !os(iOS)
+                if layer.kind == .alpine { MountainPrint(grade:layer.grade) }
+                #endif
+            }
         case .text:
             Text(layer.name)
                 .font(.system(size: layer.fontSize * scale, weight: .bold, design: .default))
@@ -69,14 +76,6 @@ struct Plane: View {
                     path.closeSubpath()
                 }
             }.fill(rgb(0x2b1943))
-        case .photo:
-            #if os(iOS)
-            if let image = layer.adjustedImage(scale:scale) {
-                Image(uiImage: image).resizable()
-            }
-            #else
-            Color.clear
-            #endif
         case .ink: Color.clear
         }
     }
@@ -97,6 +96,7 @@ struct Plane: View {
         .mask(alignment:.topLeading) {
             if let region = layer.maskRegion, !layer.maskOff {
                 RegionMask(region:region,scale:scale,inverted:layer.inverted)
+                    .blur(radius:(layer.maskFeather ?? 0)*scale)
             } else { Rectangle() }
         }
         .brightness(layer.tone.brightness)
