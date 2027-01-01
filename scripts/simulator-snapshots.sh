@@ -34,7 +34,7 @@ while IFS=$'\t' read -r kind device name; do
     xcrun simctl install "$device" "$app"
     xcrun simctl status_bar "$device" override --time 09:41 --batteryState charged --batteryLevel 100
     if [[ $kind == iPhone ]]; then
-        scenes=(adjust filters crop tools layers landscape-curve)
+        scenes=(adjust curve filters crop tools layers landscape-curve)
     else
         scenes=(landscape-curve landscape-color)
     fi
@@ -50,6 +50,13 @@ while IFS=$'\t' read -r kind device name; do
             find "$HOME/Library/Logs/DiagnosticReports" -name 'Luma*.ips' -exec cp {} .build/screens/ \; || true
             xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "Luma" OR eventMessage CONTAINS "studio.luma.editor"' | tail -100 > "$prefix.log" || true
             exit 1
+        fi
+        # simctl captures the iPhone's physical framebuffer even for landscapeRight.
+        if [[ $kind == iPhone && $scene == landscape-* ]]; then
+            dimensions=$(sips -g pixelWidth -g pixelHeight "$prefix.png")
+            width=$(awk '/pixelWidth:/{print $2}' <<< "$dimensions")
+            height=$(awk '/pixelHeight:/{print $2}' <<< "$dimensions")
+            if ((height > width)); then sips -r 270 "$prefix.png" >/dev/null; fi
         fi
     done
     xcrun simctl status_bar "$device" clear

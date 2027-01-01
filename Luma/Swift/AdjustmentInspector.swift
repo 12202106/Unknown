@@ -14,8 +14,7 @@ extension Studio {
             } else {
                 VStack(spacing:4) {
                     adjustmentHeading(mobile:true)
-                    ScrollView { moduleContent(compact:true).padding(.bottom,8) }
-                        .id(section).scrollIndicators(.hidden)
+                    adjustmentBody(compact:true)
                 }
                 .padding(.horizontal,18).padding(.vertical,10)
                 .frame(height:limit,alignment:.top)
@@ -101,14 +100,32 @@ extension Studio {
                 VStack(spacing:6) {
                     adjustmentHeading(mobile:false)
                     Divider()
-                    ScrollView {
-                        moduleContent(compact:false).padding(.vertical,8)
-                    }.id(section).scrollIndicators(.hidden)
+                    adjustmentBody(compact:false)
                 }
                 .padding(.horizontal,18).padding(.vertical,10)
                 .glassEffect(.regular,in:.rect(cornerRadius:30))
                 .glassEffectID("adjustments",in:glassIDs)
             }
+        }
+    }
+
+    @ViewBuilder private func adjustmentBody(compact:Bool) -> some View {
+        if section == .curve && model.doc.active.editable {
+            // Keep the entire graph touchable without competing with a scroll gesture.
+            // Very short windows and large Dynamic Type still get every control.
+            ViewThatFits(in:.vertical) {
+                curveEditor()
+                ScrollView { curveEditor().frame(minHeight:260) }
+            }
+            .frame(maxHeight:.infinity,alignment:.top)
+            .padding(.vertical,4)
+        } else {
+            ScrollView {
+                moduleContent(compact:compact)
+                    .padding(.top,compact ? 0 : 8).padding(.bottom,8)
+            }
+            .id(section)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -119,7 +136,7 @@ extension Studio {
             }
             switch section {
             case .light: lightTools
-            case .curve: curveEditor(compact:compact)
+            case .curve: curveEditor()
             case .color: colorTools
             case .mixer: mixerTools
             case .wheels: wheelTools
@@ -137,7 +154,7 @@ extension Studio {
             }
             if !compact && section == .light {
                 Divider()
-                curveEditor(compact:false)
+                curveEditor(embedded:true)
             }
         }.disabled(!model.doc.active.editable)
     }

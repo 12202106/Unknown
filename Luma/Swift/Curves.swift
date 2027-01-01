@@ -109,18 +109,20 @@ extension Studio {
         model.doc.active.grade.curves[channel].knots = points
     }
 
-    func curveEditor(compact:Bool) -> some View {
+    func curveEditor(embedded:Bool = false) -> some View {
         let index = min(selectedPoint,transfer.knots.count-1)
         let p = transfer.knots[index]
         return VStack(spacing:8) {
             HStack(spacing:4) {
-                Text("曲线").font(.subheadline.bold())
-                Spacer()
+                if embedded {
+                    Text("曲线").font(.subheadline.bold())
+                    Spacer()
+                }
                 Picker("通道",selection:$channel) {
                     ForEach(0..<4,id:\.self) { i in
                         Text(["RGB","R","G","B"][i]).tag(i)
                     }
-                }.pickerStyle(.segmented).frame(maxWidth:228)
+                }.pickerStyle(.segmented).frame(maxWidth:embedded ? 228 : .infinity)
                     .onChange(of:channel) { _,_ in selectedPoint = 0 }
             }
             GeometryReader { geo in
@@ -133,7 +135,9 @@ extension Studio {
                         trackingPoint = nil
                         model.revision += 1
                     })
-            }.frame(height:compact ? 150 : 200)
+            }
+            .frame(minHeight:embedded ? 200 : 110, idealHeight:embedded ? 200 : 110,
+                   maxHeight:embedded ? 200 : 300)
             LinearGradient(colors:[.black,.white],startPoint:.leading,endPoint:.trailing)
                 .frame(height:5).clipShape(Capsule())
             HStack(spacing:10) {
