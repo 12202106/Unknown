@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-let violet = Color(red: 0.37, green: 0.72, blue: 1)
+let studioTint = Color(red: 1, green: 0.79, blue: 0.35)
 let palette: [UInt32] = [0xff725e, 0xffb64f, 0xffea97, 0x59e1ba, 0x53bcfe, 0x8471fc, 0xe480ed, 0xfff3d5, 0xffffff, 0x12142a]
 
 func rgb(_ value: UInt32) -> Color {

@@ -5,6 +5,10 @@ extension Studio {
     func selectModule(_ item:DevelopSection) {
         eyedropper = false
         sampled = nil
+        if item != .local && item != .heal && item != .looks { lastAdjustment = item }
+        if adjustment.section != item, let first = PhotoDial.photo.first(where:{ $0.section == item }) {
+            adjustment = first
+        }
         section = item
         if item == .local || item == .heal || item == .focus { compare = false; model.fit() }
         if item == .optics { compare = false; model.fit() }
@@ -153,64 +157,9 @@ extension Studio {
     }
 
     func choices(_ names:[String],selection:Binding<Int>)->some View {
-        HStack(spacing:4) {
-            ForEach(names.indices,id:\.self) { i in
-                Button { selection.wrappedValue = i } label: {
-                    Text(names[i]).font(.system(size:13,weight:.medium)).lineLimit(1)
-                        .frame(maxWidth:.infinity).frame(height:34)
-                        .background(i == selection.wrappedValue ? violet.opacity(0.23) : .white.opacity(0.06),
-                                    in:RoundedRectangle(cornerRadius:10))
-                }.buttonStyle(.plain)
-            }
-        }
-    }
-
-    var modulePicker:some View {
-        let all = DevelopSection.allCases
-        return VStack(spacing:8) {
-            heading("照片工具")
-            ForEach(0..<((all.count+3)/4),id:\.self) { row in
-                HStack(spacing:4) {
-                    ForEach(0..<4,id:\.self) { col in
-                        let i = row*4+col
-                        if i<all.count {
-                            sectionButton(all[i],width:65).frame(maxWidth:.infinity)
-                        } else { Color.clear.frame(maxWidth:.infinity).frame(height:1) }
-                    }
-                }
-            }
-            Divider()
-            line("输出与批量同步","square.and.arrow.up") { syncing = false; panel = .output }
-            line("图层工作区","square.3.layers.3d") { switchMode(false) }
-        }.padding(16)
-    }
-
-    var phoneStrip:some View {
-        HStack(spacing:12) {
-            Button { panel = .modules } label: {
-                HStack(spacing:5) {
-                    Glyph(name:"square.grid.2x2").foregroundStyle(violet)
-                    Text("全部").font(.system(size:13,weight:.medium))
-                }.frame(height:36)
-            }.buttonStyle(.plain)
-            Divider().frame(height:16)
-            Button("自动") { autoLight() }.foregroundStyle(violet).font(.subheadline)
-            Button {
-                selectModule(.versions)
-            } label: {
-                HStack(spacing:4) {
-                    Text("版本")
-                    if !model.doc.active.snapshots.isEmpty { Text("\(model.doc.active.snapshots.count)") }
-                }.font(.subheadline)
-            }.buttonStyle(.plain)
-            Spacer(minLength:0)
-            Button { mobileHistogram.toggle() } label: {
-                Glyph(name:"chart.bar.xaxis").foregroundStyle(mobileHistogram ? violet : Color.white)
-            }.buttonStyle(.plain).accessibilityLabel("直方图")
-            Button { expandedTools.toggle() } label: {
-                Glyph(name:expandedTools ? "chevron.down" : "chevron.up").frame(width:32,height:36)
-            }.buttonStyle(.plain).accessibilityLabel("展开控制区")
-        }.padding(.horizontal,15).frame(height:39).background(rgb(0x22252a))
+        Picker("选项",selection:selection) {
+            ForEach(names.indices,id:\.self) { i in Text(names[i]).tag(i) }
+        }.pickerStyle(.segmented).labelsHidden()
     }
 }
 

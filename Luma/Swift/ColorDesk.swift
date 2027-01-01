@@ -29,15 +29,7 @@ extension Studio {
     var wheelTools:some View {
         let point = model.doc.active.grade.mix.wheels[wheel]
         return VStack(spacing:14) {
-            HStack {
-                ForEach(0..<3,id:\.self) { n in
-                    Button { wheel = n } label: {
-                        Text(["阴影","中间调","高光"][n]).font(.subheadline)
-                            .frame(maxWidth:.infinity).frame(height:32)
-                            .background(wheel == n ? violet.opacity(0.2) : .clear,in:Capsule())
-                    }.buttonStyle(.plain)
-                }
-            }
+            choices(["阴影","中间调","高光"],selection:$wheel)
             ColorWheel(point:point,move:{ newPoint in
                 editStart("三向颜色分级")
                 model.doc.active.grade.mix.wheels[wheel] = newPoint
@@ -77,20 +69,24 @@ extension Studio {
                         Plane(layer:base,scale:0.06)
                     }
                 }.frame(width:66,height:57).clipShape(RoundedRectangle(cornerRadius:6))
-                    .overlay(RoundedRectangle(cornerRadius:6).stroke(isActive ? violet : .clear,lineWidth:2))
-                Text(look.name).font(.caption2).foregroundStyle(isActive ? violet : .white)
+                    .overlay(RoundedRectangle(cornerRadius:6).stroke(isActive ? studioTint : .clear,lineWidth:2))
+                Text(look.name).font(.caption2).foregroundStyle(isActive ? studioTint : .white)
             }
         }.buttonStyle(.plain)
+    }
+
+    func saveLook() {
+        if savedLooks.count >= 12 { savedLooks.removeFirst() }
+        savedLooks.append(Look(id:UUID().uuidString,name:"自定 \(nextLook)",grade:model.doc.active.grade))
+        nextLook += 1
+        persistLooks()
     }
 
     var presetTools:some View {
         VStack(spacing:8) {
             looksStrip
             line("存为自定预设","plus") {
-                if savedLooks.count >= 12 { savedLooks.removeFirst() }
-                savedLooks.append(Look(id:UUID().uuidString,name:"自定 \(nextLook)",grade:model.doc.active.grade))
-                nextLook += 1
-                persistLooks()
+                saveLook()
             }
             line("复制调色参数","square.on.square") { copiedGrade = model.doc.active.grade }
             line("粘贴到当前层","slider.horizontal.3") {

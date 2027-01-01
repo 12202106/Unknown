@@ -53,194 +53,12 @@ extension Studio {
         sampleAnchor = nil
     }
 
-    func topBar(width:CGFloat) -> some View {
-        let full = width >= 700
-        return HStack(spacing:full ? 12 : 1) {
-            Button { panel = .file } label: {
-                HStack(spacing:7) {
-                    Glyph(name:"camera.aperture").foregroundStyle(violet)
-                    if width >= 365 {
-                        Text(full ? "Luma" : model.doc.name).font(.system(size:full ? 19 : 14,weight:.bold))
-                            .lineLimit(1)
-                    }
-                    Image(systemName:"chevron.down").font(.caption2).opacity(0.7)
-                }.frame(height:44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("文件")
-            if full {
-                Divider().frame(height:20)
-                Text(model.doc.name).font(.system(size:14,weight:.medium)).lineLimit(1)
-                Spacer()
-                HStack(spacing:3) {
-                    modeButton(true)
-                    modeButton(false)
-                }.padding(3).glassEffect(.regular,in:Capsule())
-            } else {
-                Spacer(minLength:0)
-                icon(developing ? "square.3.layers.3d" : "slider.horizontal.3",developing ? "图层工作区" : "调色工作区") { switchMode(!developing) }
-            }
-            if full { Spacer() }
-            HStack(spacing:0) {
-                icon("arrow.uturn.backward","撤销",disabled:model.past.isEmpty) { navigateHistory(false) }
-                icon("arrow.uturn.forward","重做",disabled:model.future.isEmpty) { navigateHistory(true) }
-                if developing {
-                    icon("rectangle.split.2x1","对比原片") {
-                        compare.toggle()
-                        if compare { split = 0.5; model.fit(); eyedropper = false }
-                    }.foregroundStyle(compare ? violet : Color.white)
-                }
-                if width >= 620 { icon("terminal","离线命令") { openConsole() } }
-                if width >= 340 { icon("ellipsis","工作区菜单") { panel = .pro } }
-            }
-            exportControl
-        }
-        .padding(.horizontal,width<365 ? 6 : 12).frame(height:54)
-        .background(rgb(0x17191d))
-    }
-
     func navigateHistory(_ redo:Bool) {
         model.undo(redo)
         maskIndex = 0
         if section == .raw { rawTuning = model.doc.active.raw?.tuning ?? RawTuning() }
         if !model.doc.active.hasPhoto && developing { selectPhoto() }
         if !model.doc.active.hasPhoto { switchMode(false) }
-    }
-
-    func modeButton(_ color:Bool) -> some View {
-        Button { switchMode(color) } label: {
-            HStack(spacing:6) {
-                Glyph(name:color ? "slider.horizontal.3" : "square.3.layers.3d")
-                    .font(.system(size:14))
-                Text(color ? "调色" : "图层").font(.system(size:14,weight:.semibold))
-            }.frame(width:84,height:32)
-                .foregroundStyle(color == developing ? Color.white : Color.white.opacity(0.68))
-                .background(color == developing ? Color.white.opacity(0.17) : Color.clear,in:Capsule())
-        }.buttonStyle(.plain)
-    }
-
-    @ViewBuilder func develop(size:CGSize) -> some View {
-        let wide = size.width >= 780 || size.width > size.height
-        let tall = size.height >= 670
-        if hidePanels {
-            stage.overlay(alignment:.bottom) {
-                Button("显示面板") { hidePanels = false }.buttonStyle(.glass).padding()
-            }
-        } else if wide {
-            HStack(spacing:0) {
-                VStack(spacing:0) {
-                    stage
-                    info
-                    if tall && size.width>=800 { looksStrip }
-                }.padding(.horizontal,8)
-                VStack(spacing:0) {
-                    sideMenus
-                    Divider()
-                    if tall { histogramPanel.padding(.horizontal,14).padding(.vertical,9); Divider() }
-                    ScrollView { modules(compact:false) }.id(section)
-                }
-                .frame(width:min(326,size.width*0.36))
-                .background(rgb(0x1c1e22))
-                ScrollView {
-                    VStack(spacing:3) {
-                        ForEach(DevelopSection.allCases,id:\.self) { item in sectionButton(item,width:60) }
-                    }.padding(.vertical,8)
-                }.frame(width:62).background(rgb(0x121418))
-            }
-        } else {
-            VStack(spacing:0) {
-                stage.overlay(alignment:.topTrailing) {
-                    if mobileHistogram { smallHistogram }
-                }
-                phoneStrip
-                ScrollView { modules(compact:true) }.id(section)
-                    .frame(height:expandedTools ? size.height*0.49 : section == .curve ? min(259,size.height*0.4) : max(135,min(270,size.height*0.285)))
-                    .background(rgb(0x1b1d21))
-                Divider()
-                ScrollView(.horizontal,showsIndicators:false) {
-                    HStack(spacing:0) {
-                        ForEach(DevelopSection.allCases,id:\.self) { item in
-                            sectionButton(item,width:max(53,size.width/7.5))
-                        }
-                    }
-                }.frame(height:66).background(rgb(0x131519))
-            }
-        }
-    }
-
-    func sectionButton(_ item:DevelopSection,width:CGFloat) -> some View {
-        Button { selectModule(item) } label: {
-            VStack(spacing:5) {
-                Glyph(name:item.symbol).font(.system(size:20)).frame(height:24)
-                Text(item.rawValue).font(.system(size:11,weight:.medium))
-            }.frame(width:width-4,height:58)
-                .foregroundStyle(section == item ? violet : Color.white.opacity(0.75))
-                .background(section == item ? violet.opacity(0.13) : Color.clear,in:RoundedRectangle(cornerRadius:12))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).frame(width:width)
-    }
-
-    var histogramPanel:some View {
-        VStack(spacing:7) {
-            HStack {
-                Text("直方图").font(.system(size:12,weight:.medium))
-                Spacer()
-                Text("RGB   ·   8 bit").font(.system(size:11,design:.monospaced)).opacity(0.65)
-            }
-            if let output = PhotoCache.shared.render(displayDoc.active,scale:0.5,fast:quickProof,warnings:clipWarning && !compare) {
-                Histogram(bins:output.bins)
-            } else {
-                Text("此层没有可统计的像素").font(.caption)
-            }
-        }
-    }
-
-    func modules(compact:Bool) -> some View {
-        VStack(alignment:.leading,spacing:10) {
-            if section != .curve {
-            HStack(spacing:12) {
-                Text(section.rawValue).font(.system(size:16,weight:.semibold))
-                Spacer()
-                if section == .light {
-                    if !compact { Button("自动") { autoLight() }.foregroundStyle(violet) }
-                    Button(clipWarning ? "关闭警告" : "剪切警告") { clipWarning.toggle(); compare = false }
-                        .foregroundStyle(clipWarning ? violet : .white.opacity(0.78))
-                    Button { selectModule(.curve) } label: {
-                        HStack(spacing:4) { Glyph(name:"chart.xyaxis.line"); Text("曲线") }
-                    }
-                }
-                if ![DevelopSection.local,.heal,.looks,.versions,.raw].contains(section) {
-                    Button("重置") { resetSection() }.foregroundStyle(.white.opacity(0.7))
-                }
-            }.font(.system(size:13,weight:.medium)).frame(height:30)
-            }
-            Group {
-                switch section {
-                case .light: lightTools
-                case .curve: curveEditor(compact:compact)
-                case .color: colorTools
-                case .mixer: mixerTools
-                case .wheels: wheelTools
-                case .local: localTools
-                case .heal: healTools
-                case .looks: presetTools
-                case .effects: effectTools
-                case .detail: detailTools
-                case .optics: opticsTools
-                case .versions: versionTools
-                case .profile: profileTools
-                case .calibration: calibrationTools
-                case .focus: focusTools
-                case .raw: rawTools
-                }
-            }.disabled(!model.doc.active.editable)
-            if !model.doc.active.editable {
-                Text("请先在图层面板显示并解锁照片").font(.caption).foregroundStyle(.orange)
-            }
-            if !compact && section != .light { Divider() }
-            if !compact && section == .light {
-                Divider()
-                curveEditor(compact:false)
-            }
-        }.padding(.horizontal,compact ? 19 : 15).padding(.vertical,12)
     }
 
     func resetSection() {
@@ -291,7 +109,7 @@ extension Studio {
     var lightTools:some View {
         VStack(spacing:5) {
             if clipWarning && !compare {
-                Text("红色表示高光溢出，蓝色表示暗部堵塞").font(.caption).foregroundStyle(violet)
+                Text("红色表示高光溢出，蓝色表示暗部堵塞").font(.caption).foregroundStyle(studioTint)
             }
             level("曝光",\.exposure,range:-4...4)
             level("对比度",\.mix.contrast)
@@ -338,34 +156,45 @@ struct FineSlider:View {
     let ended:()->Void
     var formatter: ((Double)->String)? = nil
 
-    var body:some View {
+
+    @State private var editing = false
+
+    private var readout: String {
+        if let formatter { return formatter(value) }
+        if range.upperBound == 4 { return String(format:"%+.2f EV",value) }
+        let n = Int((value*100).rounded())
+        return n > 0 && range.lowerBound < 0 ? "+\(n)" : "\(n)"
+    }
+
+    var body: some View {
         VStack(spacing:0) {
             HStack {
-                Text(label)
+                Text(label).font(.subheadline.weight(.medium))
                 Spacer()
-                Text(formatter?(value) ?? (range.upperBound == 4 ? String(format:"%+.2f",value) : "\(Int((value*100).rounded()))"))
-                    .monospacedDigit().foregroundStyle(value == 0 ? .white.opacity(0.75) : violet)
-            }.font(.system(size:13,weight:.medium))
-            GeometryReader { g in
-                let width = max(1,g.size.width-16)
-                let t = CGFloat((value-range.lowerBound)/(range.upperBound-range.lowerBound))
-                ZStack(alignment:.leading) {
-                    if colors.isEmpty {
-                        Capsule().fill(Color.white.opacity(0.25)).frame(width:width,height:2).offset(x:8)
-                        Rectangle().fill(.white.opacity(0.55)).frame(width:1,height:9).offset(x:g.size.width/2)
-                    } else {
-                        LinearGradient(colors:colors,startPoint:.leading,endPoint:.trailing)
-                            .frame(width:width,height:4).clipShape(Capsule()).offset(x:8)
-                    }
-                    Circle().fill(rgb(0x20242a)).frame(width:15,height:15)
-                        .overlay(Circle().stroke(.white,lineWidth:2.5)).offset(x:width*t)
-                }.frame(width:g.size.width,height:27,alignment:.leading).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance:1).onChanged { v in
-                    let a = min(1,max(0,Double((v.location.x-8)/width)))
-                    changed(((range.lowerBound+a*(range.upperBound-range.lowerBound))*100).rounded()/100)
-                }.onEnded { _ in ended() })
-                .onTapGesture(count:2) { changed(range.lowerBound > 0 ? range.lowerBound : 0); ended() }
-            }.frame(height:27)
-        }.accessibilityLabel(label)
+                if colors.count > 1 {
+                    Capsule().fill(LinearGradient(colors:colors,startPoint:.leading,endPoint:.trailing))
+                        .frame(width:42,height:5)
+                }
+                Text(readout)
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(editing || value != 0 ? studioTint : Color.secondary)
+                    .contentTransition(.numericText(value:value))
+                    .onTapGesture(count:2,perform:reset)
+            }
+            Slider(value:Binding(get:{ value },set:{ changed($0) }),in:range,step:0.01,
+                   onEditingChanged:{ active in
+                editing = active
+                if !active { ended() }
+            })
+            .tint(editing ? studioTint : .primary)
+            .accessibilityLabel(label).accessibilityValue(readout)
+            .accessibilityAction(named:Text("重置")) { reset() }
+            .simultaneousGesture(TapGesture(count:2).onEnded { reset() })
+        }
+    }
+
+    private func reset() {
+        changed(max(0,range.lowerBound))
+        ended()
     }
 }

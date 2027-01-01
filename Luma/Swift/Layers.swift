@@ -2,88 +2,91 @@ import SwiftUI
 import Foundation
 
 extension Studio {
-    var layerPanel: some View {
-        VStack(spacing:8) {
-            heading("图层")
-            HStack {
-                Menu {
-                    ForEach(Blend.allCases,id:\.self) { mode in
-                        Button(mode.rawValue) { model.checkpoint("混合模式"); model.doc.active.blend = mode }
-                    }
-                } label: {
-                    HStack {
-                        Text(model.doc.active.blend.rawValue)
-                        Image(systemName:"chevron.down").font(.caption2)
-                    }
-                }
-                Spacer()
-                Text("不透明度 \(Int(model.doc.active.opacity*100))%").monospacedDigit()
-            }.font(.subheadline)
-            Slider(value:Binding(get:{ model.doc.active.opacity },set:{ value in
-                if beforeOpacity == nil { beforeOpacity = model.doc; model.checkpoint("图层不透明度") }
-                model.doc.active.opacity = value
-            }),in:0...1,onEditingChanged:{ dragging in
-                if !dragging { beforeOpacity = nil; model.revision += 1 }
-            }).disabled(model.doc.active.locked)
-            HStack {
-                Button("重命名") { renameValue = model.doc.active.title; panel = .rename }
-                Spacer()
-                #if os(iOS)
-                Menu("合并") {
-                    Button("向下合并") { compositeLayers(mergeDown:true) }
-                        .disabled(model.doc.index == 0)
-                    Button("盖印可见图层") { compositeLayers(mergeDown:false) }
-                }
-                Spacer()
-                #endif
-                Button("变换与蒙版") { panel = .transform }
-            }.font(.system(size:13,weight:.medium))
-            Divider()
-            ScrollView {
-                VStack(spacing:4) {
-                    ForEach(Array(model.doc.layers.indices.reversed()), id:\.self) { i in
-                        layerRow(i)
-                    }
-                }
+    private func selectLayer(_ index:Int) {
+        guard model.doc.layers.indices.contains(index) else { return }
+        model.doc.index = index
+        if developing && !model.doc.active.hasPhoto { switchMode(false) }
+        maskIndex = 0
+        sampleAnchor = nil
+        rawTuning = model.doc.active.raw?.tuning ?? RawTuning()
+        eyedropper = false
+    }
+
+    var layerActions: some View {
+        Menu {
+            Button("重命名",systemImage:"pencil") { renameValue = model.doc.active.title; panel = .rename }
+            if model.doc.active.kind == .text {
+                Button("编辑文字",systemImage:"textformat") { editText() }.disabled(!model.doc.active.editable)
             }
+            Button("变换与蒙版",systemImage:"square.on.square") { panel = .transform }
+            Button("效果与投影",systemImage:"circle.lefthalf.filled") { panel = .tune }
+            Divider()
+            Button("向下合并",systemImage:"arrow.down.to.line") {
+                compositeLayers(mergeDown:true)
+            }.disabled(model.doc.index == 0)
+            Button("盖印可见图层",systemImage:"square.stack.3d.up") { compositeLayers(mergeDown:false) }
+        } label: { Label("图层选项",systemImage:"ellipsis.circle") }.labelStyle(.iconOnly)
+    }
+
+    var layerPanel:some View {
+        VStack(spacing:6) {
+            VStack(spacing:0) {
+                HStack {
+                    Picker("混合模式",selection:Binding(get:{model.doc.active.blend},set:{ new in
+                        model.checkpoint("混合模式")
+                        model.doc.active.blend = new
+                    })) {
+                        ForEach(Blend.allCases,id:\.self) { mode in Text(mode.rawValue).tag(mode) }
+                    }.labelsHidden()
+                    Spacer()
+                    Text("不透明度 \(Int(model.doc.active.opacity*100))%").font(.subheadline.monospacedDigit())
+                }
+                Slider(value:Binding(get:{ model.doc.active.opacity },set:{ value in
+                    editStart("图层不透明度")
+                    model.doc.active.opacity = value
+                }),in:0...1,onEditingChanged:{ if !$0 { editEnd() } }).accessibilityLabel("图层不透明度")
+            }.disabled(model.doc.active.locked).padding(.horizontal,16)
+            List {
+                ForEach(Array(model.doc.layers.indices.reversed()),id:\.self) { i in
+                    let layer = model.doc.layers[i]
+                    HStack(spacing:5) {
+                        Button(layer.visible ? "隐藏" : "显示",systemImage:layer.visible ? "eye" : "eye.slash") {
+                            model.checkpoint("图层显隐")
+                            model.doc.layers[i].visible.toggle()
+                        }.labelStyle(.iconOnly).frame(width:34,height:44)
+                        Button {
+                            selectLayer(i)
+                            if panel == .layers { panel = nil }
+                        } label: {
+                            HStack {
+                                thumbnail(layer)
+                                Text(layer.title).lineLimit(1)
+                                Spacer(minLength:0)
+                            }.contentShape(.rect)
+                        }
+                        Button(layer.locked ? "解锁" : "锁定",systemImage:layer.locked ? "lock.fill" : "lock.open") {
+                            model.checkpoint("图层锁定")
+                            model.doc.layers[i].locked.toggle()
+                        }.labelStyle(.iconOnly).frame(width:34,height:44)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(model.doc.index == i ? studioTint.opacity(0.16) : Color.clear)
+                }
+            }.listStyle(.plain).scrollContentBackground(.hidden)
             HStack(spacing:0) {
                 icon("plus","新建图层") {
+                    switchMode(false)
                     model.add(Layer(name:"图层 \(model.doc.layers.count+1)",kind:.ink,bounds:model.doc.frame))
                 }
                 icon("square.on.square","复制图层") { model.duplicate() }
                 icon("arrow.up","上移一层",disabled:model.doc.index == model.doc.layers.count-1) { model.reorder(1) }
                 icon("arrow.down","下移一层",disabled:model.doc.index == 0) { model.reorder(-1) }
-                icon("trash","删除图层",disabled:model.doc.layers.count == 1 || model.doc.active.locked) { model.remove() }
-            }
-        }.padding(14)
-    }
-
-    func layerRow(_ i: Int) -> some View {
-        let layer = model.doc.layers[i]
-        return HStack(spacing:0) {
-            icon(layer.visible ? "eye" : "eye.slash","显隐图层") {
-                model.checkpoint("图层显隐")
-                model.doc.layers[i].visible.toggle()
-            }
-            Button {
-                model.doc.index = i
-                if panel == .layers { panel = nil }
-            } label: {
-                HStack(spacing:8) {
-                    thumbnail(layer)
-                    Text(layer.title).font(.system(size:14)).lineLimit(1)
-                    Spacer(minLength:0)
-                }.frame(height:48).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            if layer.kind == .text && !layer.locked {
-                icon("pencil","编辑文字") { model.doc.index = i; editText() }
-            }
-            icon(layer.locked ? "lock.fill" : "lock.open","锁定或解锁") {
-                model.checkpoint("图层锁定")
-                model.doc.layers[i].locked.toggle()
-            }
-        }.background(model.doc.index == i ? violet.opacity(0.24) : Color.clear,
-                     in:RoundedRectangle(cornerRadius:13))
+                icon("trash","删除图层",disabled:model.doc.layers.count == 1 || model.doc.active.locked) {
+                    model.remove()
+                    selectLayer(model.doc.index)
+                }
+            }.padding(.bottom,8)
+        }
     }
 
     func thumbnail(_ layer: Layer) -> some View {
@@ -110,20 +113,13 @@ extension Studio {
                 .task(id: String(effect.rawValue) + ":" + String(amount)) { await refreshPreview() }
             #endif
             Text("当前图层 · \(model.doc.active.title)").lineLimit(1).font(.subheadline)
-            ForEach(0..<3,id:\.self) { row in
-                HStack(spacing:8) {
-                    ForEach(0..<3,id:\.self) { col in
-                        let item = Filter.allCases[row*3+col]
-                        Button {
-                            effect = item
-                            amount = 20
-                        } label: {
-                            Text(item.label).font(.system(size:14)).frame(maxWidth:.infinity).frame(height:40)
-                                .background(item == effect ? violet.opacity(0.45) : .white.opacity(0.08), in: Capsule())
-                        }.buttonStyle(.plain)
-                    }
+            Picker("滤镜",selection:$effect) {
+                ForEach(Filter.allCases,id:\.self) { item in
+                    Text(item.label).tag(item)
                 }
             }
+            .pickerStyle(.wheel).frame(height:118).clipped()
+            .onChange(of:effect) { _,_ in amount = 20 }
             if effect.adjustable {
                 HStack {
                     Slider(value:$amount,in:(effect.rawValue<3 ? -100.0 : 1.0)...100)

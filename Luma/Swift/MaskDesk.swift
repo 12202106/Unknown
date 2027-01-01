@@ -67,23 +67,19 @@ extension Studio {
 
     var localTools:some View {
         VStack(alignment:.leading,spacing:10) {
-            HStack(spacing:4) {
+            Menu("添加蒙版",systemImage:"plus.circle") {
                 ForEach(MaskKind.allCases,id:\.self) { kind in
-                    Button { createCorrection(kind) } label: {
-                        Text("+ "+kind.rawValue).font(.system(size:12,weight:.medium))
-                            .frame(maxWidth:.infinity).frame(height:36)
-                            .background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:9))
-                    }.buttonStyle(.plain)
+                    Button(kind.rawValue) { createCorrection(kind) }
                 }
-            }
+            }.buttonStyle(.glass)
             if let i = localIndex {
                 let c = model.doc.active.masks[i]
                 ScrollView(.horizontal,showsIndicators:false) {
                     HStack {
                         ForEach(Array(model.doc.active.masks.enumerated()),id:\.offset) { n,mask in
                             Button("\(n+1)  \(mask.kind.rawValue)") { maskIndex = n; eyedropper = false }
-                                .foregroundStyle(n == i ? violet : .white).font(.subheadline)
-                                .padding(6).background(n == i ? violet.opacity(0.12) : Color.clear,in:Capsule())
+                                .foregroundStyle(n == i ? studioTint : .white).font(.subheadline)
+                                .padding(6).background(n == i ? studioTint.opacity(0.12) : Color.clear,in:Capsule())
                         }
                     }
                 }
@@ -214,7 +210,7 @@ struct MaskGuide:View {
             ctx.stroke(path,with:.color(.white),style:StrokeStyle(lineWidth:1,dash:[5,3]))
             for pin in [start,end] {
                 let dot = Path(ellipseIn:CGRect(x:pin.x-6,y:pin.y-6,width:12,height:12))
-                ctx.fill(dot,with:.color(violet))
+                ctx.fill(dot,with:.color(studioTint))
                 ctx.stroke(dot,with:.color(.white),lineWidth:2)
             }
         }.clipped().allowsHitTesting(false)

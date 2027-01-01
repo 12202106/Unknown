@@ -15,12 +15,20 @@ struct Luma: App {
     }
 }
 
-enum Panel { case modules, output, file, layers, color, text, effects, size, pro, terminal, tune, history, transform, rename }
+enum Panel: String, Identifiable { var id: String { rawValue }
+    case modules, presets, output, layers, color, text, effects, size, pro, terminal, tune, history, transform, rename }
 
 struct Studio: View {
-    #if !os(iOS)
-    @State var sampleReady = false
-    #endif
+    @Namespace var glassIDs
+    @State var lastAdjustment = DevelopSection.light
+    @State var adjustment = PhotoDial.exposure
+    @State var geometryDial = PhotoDial.straighten
+    @State var enteringNumber = false
+    @State var numberString = ""
+    @State var afterSheet: (() -> Void)?
+    @AppStorage("neutralBackdrop") var neutralBackdrop = false
+    @AppStorage("showScope") var showScope = true
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var model = Editor()
     @State var developing = true
     @State var expandedTools = false
@@ -68,7 +76,7 @@ struct Studio: View {
     @State var draft: Stroke?
     @State var translation = CGSize.zero
     @State var dragBox: Region?
-    @State var inspector = 1
+    @State var inspector = 0
     @State var channel = 0
     @State var selectedPoint = 2
     @State var trackingPoint: Int?
@@ -86,7 +94,6 @@ struct Studio: View {
     @State var effect = Filter.brightness
     @State var amount = 20.0
     @State var busy = false
-    @State var beforeOpacity: Project?
     #if os(iOS)
     @State var batchPhotos: [PhotosPickerItem] = []
     @State var showBatch = false
@@ -131,7 +138,12 @@ struct Studio: View {
                 if case .failure(let error) = result { model.notice = error.localizedDescription }
                 output = nil
             }
-            .task { restore() }
+            .task {
+                restore()
+                #if targetEnvironment(simulator)
+                await configureSimulatorScene()
+                #endif
+            }
             .task(id: model.revision) {
                 guard restored, model.revision > 0 else { return }
                 do {
@@ -139,93 +151,13 @@ struct Studio: View {
                     try await Storage.shared.save(model.doc)
                 } catch is CancellationError {} catch { model.notice = "自动存储失败，请导出工程" }
             }
-        #else
-        // Initialize the browser's pixel buffer separately from the first
-        // SwiftUI layout. Native devices use their asset catalog directly.
-        if sampleReady {
-            workspace
-        } else {
-            ZStack {
-                rgb(0x101216).ignoresSafeArea()
-                VStack(spacing:18) {
-                    Text("Luma").font(.system(size:31,weight:.bold)).foregroundStyle(.white)
-                    ProgressView().tint(violet)
-                    Text("正在加载摄影样片").font(.caption).foregroundStyle(.white.opacity(0.7))
-                }
-            }.task {
-                try? await Task.sleep(for:.milliseconds(200))
-                _ = PhotoCache.shared.render(model.doc.active,scale:0.5)
-                try? await Task.sleep(for:.milliseconds(120))
-                sampleReady = true
-            }
-        }
         #endif
-    }
-
-    var workspace: some View {
-        ZStack {
-            rgb(0x0d0e10).ignoresSafeArea()
-            GeometryReader { geometry in
-                let landscape = geometry.size.width > geometry.size.height
-                let wide = geometry.size.width >= 810 && geometry.size.height >= 510
-                let short = landscape && geometry.size.height < 510
-                VStack(spacing:0) {
-                    topBar(width:geometry.size.width)
-                    if developing {
-                        develop(size:geometry.size)
-                    } else {
-                        HStack(spacing:6) {
-                            VStack(spacing:3) {
-                                if wide && !hidePanels { properties }
-                                stage
-                                if !short { info }
-                                if !wide && !short { properties }
-                            }
-                            if wide && !hidePanels {
-                                toolRail
-                                inspectorPanel.frame(width:geometry.size.width>980 ? 310 : 262)
-                                    .glassEffect(.regular,in:RoundedRectangle(cornerRadius:20))
-                            } else if landscape && !wide {
-                                compactRail
-                            }
-                        }.padding(.horizontal,8)
-                        if !wide && !landscape { dock.padding(.horizontal,10) }
-                        if short { properties }
-                    }
-                }
-                .padding(.bottom,short ? 0 : 4)
-                .frame(width:geometry.size.width,height:geometry.size.height)
-                .disabled(busy)
-                if let panel {
-                    overlay(panel, size: geometry.size)
-                }
-            }
-            if busy {
-                Color.black.opacity(0.3).ignoresSafeArea()
-                VStack {
-                    ProgressView()
-                    #if os(iOS)
-                    if !batchStatus.isEmpty { Text(batchStatus).font(.caption) }
-                    #endif
-                }.padding(28).glassEffect(.regular, in: Capsule())
-            }
-            if let note = model.notice {
-                Color.black.opacity(0.25).ignoresSafeArea().onTapGesture { model.notice = nil }
-                VStack(spacing: 20) {
-                    Text(note).multilineTextAlignment(.center)
-                    Button("知道了") { model.notice = nil }.buttonStyle(.glassProminent)
-                }.padding(24).frame(maxWidth: 310)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28))
-            }
-        }
-        .tint(violet)
-        .foregroundStyle(.white)
     }
 
     func icon(_ name: String, _ title: String, disabled: Bool = false,
               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Glyph(name: name).font(.system(size: 18,weight: .medium))
+            Image(systemName: name).font(.system(size: 18,weight: .medium))
                 .frame(width: 42, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -242,53 +174,9 @@ struct Studio: View {
         panel = .terminal
     }
 
-    var exportControl: some View {
-                #if os(iOS)
-                Menu {
-                    Button("导出设置 · WebP / P3") { syncing = false; panel = .output }
-                    Button("批量同步调色") { syncing = true; panel = .output }
-                    Button("导出 PNG") { export(.png) }
-                    Button("导出 JPEG") { export(.jpeg) }
-                    Button("保存分层工程") { export(.json) }
-                } label: {
-                    Image(systemName: "square.and.arrow.up").frame(width: 44,height: 44)
-                        .foregroundStyle(.white)
-                }.glassEffect(.regular.tint(violet.opacity(0.7)).interactive(), in: Circle())
-                .accessibilityLabel("导出")
-                #else
-                icon("square.and.arrow.up","导出") { syncing = false; panel = .output }
-                    .glassEffect(.regular.tint(violet.opacity(0.7)).interactive(), in: Circle())
-                #endif
-    }
-
-    var info: some View {
-        HStack(spacing: 8) {
-            Text("\(Int(model.doc.size.width)) × \(Int(model.doc.size.height)) px")
-            Text("·")
-            Text(model.doc.active.title).lineLimit(1)
-            Spacer()
-            Button { model.fit() } label: {
-                HStack(spacing: 6) {
-                    Glyph(name:"viewfinder")
-                    Text("\(Int(model.zoom * 100))%")
-                }.frame(height: 30)
-            }.buttonStyle(.plain).accessibilityLabel("适合屏幕")
-        }
-        .font(.system(size: 12,weight:.medium)).monospacedDigit()
-        .foregroundStyle(.white.opacity(0.64)).padding(.horizontal, 9)
-    }
-
     var quickProof:Bool { sliderActive || trackingPoint != nil || maskDrag || stamping }
 
-    var displayDoc: Project {
-        #if !os(iOS)
-        // The preview marshals pixels to a browser. Keep the photograph
-        // stable during precision drags and commit the result on release.
-        if (sliderActive || trackingPoint != nil || maskDrag || stamping),
-           let original = model.past.last, original.active.id == model.doc.active.id { return original }
-        #endif
-        return model.doc
-    }
+    var displayDoc: Project { model.doc }
 
     var stage: some View {
         GeometryReader { proxy in

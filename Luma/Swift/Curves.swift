@@ -57,7 +57,7 @@ struct CurvePlot: View {
             for i in curve.knots.indices {
                 let p = at(curve.knots[i].x,curve.knots[i].y)
                 let dot = Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10))
-                ctx.fill(dot,with:.color(i == selected ? violet : rgb(0x14141b)))
+                ctx.fill(dot,with:.color(i == selected ? studioTint : rgb(0x14141b)))
                 ctx.stroke(dot,with:.color(inks[channel]),lineWidth:1.8)
             }
         }
@@ -116,13 +116,12 @@ extension Studio {
             HStack(spacing:4) {
                 Text("曲线").font(.subheadline.bold())
                 Spacer()
-                ForEach(0..<4,id:\.self) { i in
-                    Button { channel = i; selectedPoint = 0 } label: {
-                        Text(["RGB","R","G","B"][i]).font(.system(size:12,weight:.bold))
-                            .foregroundStyle(inks[i]).frame(width:36,height:30)
-                            .background(i == channel ? inks[i].opacity(0.18) : Color.clear,in:Capsule())
-                    }.buttonStyle(.plain)
-                }
+                Picker("通道",selection:$channel) {
+                    ForEach(0..<4,id:\.self) { i in
+                        Text(["RGB","R","G","B"][i]).tag(i)
+                    }
+                }.pickerStyle(.segmented).frame(maxWidth:228)
+                    .onChange(of:channel) { _,_ in selectedPoint = 0 }
             }
             GeometryReader { geo in
                 CurvePlot(curve:transfer,channel:channel,selected:index)

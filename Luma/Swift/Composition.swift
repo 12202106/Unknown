@@ -46,7 +46,7 @@ extension Studio {
                 }
             }
         } label: {
-            Text(labels[values.firstIndex(of:cropAspect) ?? 0]+" ﹀")
+            Label(labels[values.firstIndex(of:cropAspect) ?? 0],systemImage:"aspectratio")
         }
     }
 

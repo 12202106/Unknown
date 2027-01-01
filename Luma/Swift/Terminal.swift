@@ -14,21 +14,13 @@ extension Studio {
     ]
 
     var terminalPanel: some View {
-        VStack(spacing:10) {
-            heading("离线工作台")
-            HStack(spacing:6) {
-                ForEach(0..<3,id:\.self) { i in
-                    Button { engine = i; transcript = "" } label: {
-                        Text(["ImageMagick","CImg","stb"][i]).font(.system(size:13,weight:.medium))
-                            .frame(maxWidth:.infinity).frame(height:36)
-                            .background(i == engine ? violet.opacity(0.4) : Color.white.opacity(0.07),in:Capsule())
-                    }.buttonStyle(.plain)
-                }
-            }
+        Form {
+            choices(["ImageMagick","CImg","stb"],selection:$engine)
+                .onChange(of:engine) { _,_ in transcript = "" }
             Text("输入 · \(model.doc.active.name)  →  新图层").font(.caption).lineLimit(1)
             if engine == 0 {
                 HStack {
-                    Text("$").foregroundStyle(violet)
+                    Text("$").foregroundStyle(studioTint)
                     TextField("输入 magick 参数",text:$recipe)
                         #if os(iOS)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -41,7 +33,7 @@ extension Studio {
                         ForEach(Array((recent+Self.examples).enumerated()),id:\.offset) { n, text in
                             Button { recipe = text } label: {
                                 HStack {
-                                    Text(n<recent.count ? "历史" : "›").foregroundStyle(violet)
+                                    Text(n<recent.count ? "历史" : "›").foregroundStyle(studioTint)
                                     Text(text).multilineTextAlignment(.leading)
                                     Spacer()
                                 }.frame(minHeight:34).contentShape(Rectangle())
@@ -83,13 +75,13 @@ extension Studio {
                 if engine == 0 {
                     Button("保存参数") { saveRecipe() }.buttonStyle(.glass)
                 }
-                Button("批处理") { syncing = false; batchPhotos = []; showBatch = true }.buttonStyle(.glass)
+                Button("批处理") { dismissThen { syncing = false; batchPhotos = []; showBatch = true } }.buttonStyle(.glass)
                 Button("运行") { runPipeline() }.buttonStyle(.glassProminent)
             }
             #else
             Text("此预览不加载本机 C / C++ 库。请在 iOS 运行。")
                 .font(.caption).opacity(0.75)
             #endif
-        }.padding(16)
+        }
     }
 }

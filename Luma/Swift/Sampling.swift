@@ -51,13 +51,13 @@ extension Studio {
                 eyedropper.toggle()
             } label: {
                 HStack(spacing:5) {
-                    Glyph(name:"scope")
+                    Image(systemName:"scope")
                     Text(eyedropper ? "取消取样" : (section == .color ? "白平衡吸管" : "照片选色"))
-                }.foregroundStyle(eyedropper ? violet : .white)
+                }.foregroundStyle(eyedropper ? studioTint : .white)
             }.buttonStyle(.plain)
             Spacer()
             if eyedropper {
-                Text(section == .color ? "点取中性灰" : "点取照片颜色").foregroundStyle(violet)
+                Text(section == .color ? "点取中性灰" : "点取照片颜色").foregroundStyle(studioTint)
             } else if let s = sampled {
                 Circle().fill(s.color).frame(width:15,height:15)
                 Text("\(s.r)  \(s.g)  \(s.b)").monospacedDigit()

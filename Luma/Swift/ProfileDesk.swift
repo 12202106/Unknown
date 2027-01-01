@@ -15,8 +15,8 @@ extension Studio {
                         } label: {
                             Text(item.rawValue).font(.subheadline)
                                 .frame(maxWidth:.infinity).frame(height:36)
-                                .foregroundStyle(item==active ? violet : .white)
-                                .background(item==active ? violet.opacity(0.18) : .white.opacity(0.06),
+                                .foregroundStyle(item==active ? studioTint : .white)
+                                .background(item==active ? studioTint.opacity(0.18) : .white.opacity(0.06),
                                             in:RoundedRectangle(cornerRadius:9))
                         }.buttonStyle(.plain)
                     }
@@ -98,7 +98,7 @@ struct FocusGuide:View {
             }
             ctx.stroke(lines,with:.color(.black.opacity(0.5)),lineWidth:1.5)
             ctx.stroke(lines,with:.color(.white),style:StrokeStyle(lineWidth:1,dash:[6,4]))
-            ctx.fill(dot,with:.color(violet))
+            ctx.fill(dot,with:.color(studioTint))
             ctx.stroke(dot,with:.color(.white),lineWidth:1.5)
         }.clipped().allowsHitTesting(false)
     }

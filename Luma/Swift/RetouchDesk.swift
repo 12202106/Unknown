@@ -4,17 +4,12 @@ import Foundation
 extension Studio {
     var healTools:some View {
         VStack(alignment:.leading,spacing:10) {
-            HStack {
-                ForEach([true,false],id:\.self) { mode in
-                    Button { healing = mode } label: {
-                        Text(mode ? "修复画笔" : "仿制图章").font(.subheadline)
-                            .frame(maxWidth:.infinity).frame(height:34)
-                            .background(healing == mode ? violet.opacity(0.2) : .white.opacity(0.04),in:Capsule())
-                    }.buttonStyle(.plain)
-                }
-            }
+            Picker("修复方式",selection:$healing) {
+                Text("修复画笔").tag(true)
+                Text("仿制图章").tag(false)
+            }.pickerStyle(.segmented)
             if choosingAnchor || sampleAnchor == nil {
-                Text("按住并拖动取样圈，松手确定纹理来源。").font(.caption).foregroundStyle(violet)
+                Text("按住并拖动取样圈，松手确定纹理来源。").font(.caption).foregroundStyle(studioTint)
             } else {
                 HStack {
                     Text("涂抹要修复的区域").font(.caption)

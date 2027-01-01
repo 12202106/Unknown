@@ -16,45 +16,6 @@ extension Studio {
         if tool == .type { showText(at: nil) }
     }
 
-    func toolButton(_ tool: Tool, size: CGFloat) -> some View {
-        Button { choose(tool) } label: {
-            Glyph(name:tool.symbol)
-                .font(.system(size: 19,weight:.medium))
-                .frame(width:size,height:44)
-                .foregroundStyle(model.tool == tool ? Color.black : Color.white)
-                .background { if model.tool == tool { Circle().fill(violet).frame(width: min(size,42),height:min(size,42)) } }
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(tool.rawValue)
-    }
-
-    var dock: some View {
-        GeometryReader { proxy in
-            let spacing = max(32, min(54, (proxy.size.width-76)/7))
-            HStack(spacing: 10) {
-                HStack(spacing: 0) {
-                    ForEach([Tool.move,.select,.brush,.eraser,.type,.crop], id: \.self) { tool in
-                        toolButton(tool,size:spacing)
-                    }
-                    icon("ellipsis","更多工具") { panel = .pro }.frame(width:spacing)
-                }.padding(6).glassEffect(.regular, in: Capsule())
-                icon("square.3.layers.3d","图层") { panel = .layers }
-                    .frame(width:54,height:54).glassEffect(.regular.interactive(),in:Circle())
-            }.frame(width:proxy.size.width)
-        }.frame(height:56)
-    }
-
-    var toolRail: some View {
-        ScrollView {
-            VStack(spacing: 1) {
-                ForEach(Tool.allCases,id:\.self) { tool in
-                    toolButton(tool,size:44)
-                    if tool == .select || tool == .eraser || tool == .hand { Divider().frame(width:25) }
-                }
-                swatch
-            }
-        }.frame(width:52).padding(.vertical,6).glassEffect(.regular,in:RoundedRectangle(cornerRadius:26))
-    }
-
     var swatch: some View {
         Button { panel = .color } label: {
             Circle().fill(rgb(model.color)).frame(width:26,height:26)
@@ -122,80 +83,25 @@ extension Studio {
                 icon("hand.raised","平移画布") { model.tool = .hand }
             }
         }
-        .font(.system(size:12,weight:.medium)).monospacedDigit()
-        .padding(.horizontal,11).frame(maxWidth:580).frame(height:62)
-        .glassEffect(.regular,in:RoundedRectangle(cornerRadius:25))
+        .font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
+        .padding(.horizontal,14).frame(maxWidth:580).frame(minHeight:60)
     }
 
-    func overlay(_ current: Panel, size: CGSize) -> some View {
-        ZStack(alignment:size.width > size.height ? .trailing : .bottom) {
-            Color.black.opacity(0.42).ignoresSafeArea().onTapGesture { panel = nil }
-            Group {
-                if size.height < 640 && current != .layers && current != .history {
-                    ScrollView { contents(current,size:size) }.frame(height:size.height-24)
-                } else { contents(current,size:size) }
-            }
-            .frame(maxWidth:current == .terminal ? 580 : 430)
-            .background(rgb(0x23232d).opacity(0.78),in:RoundedRectangle(cornerRadius:30))
-            .glassEffect(.regular,in:RoundedRectangle(cornerRadius:30))
-            .padding(10)
-        }.frame(width:size.width,height:size.height,alignment:size.width > size.height ? .trailing : .bottom)
-    }
-
-    @ViewBuilder func contents(_ current:Panel,size:CGSize) -> some View {
-                switch current {
-                case .modules: modulePicker
-                case .output: outputPanel
-                case .layers: layerPanel.frame(height:min(470,size.height-20))
-                case .rename: renamePanel
-                case .file: filePanel
-                case .color: colorPanel
-                case .text: typePanel
-                case .effects: effects
-                case .size: newPanel
-                case .pro: proPanel
-                case .tune: tunePanel
-                case .history: historyPanel.frame(height:min(470,size.height-20))
-                case .terminal: terminalPanel
-                case .transform: transformPanel
-                }
-    }
-
-    func heading(_ title: String) -> some View {
-        HStack {
-            Text(title).font(.headline)
-            Spacer()
-            if panel != nil { icon("xmark","关闭") { panel = nil } }
-        }.frame(height:42)
+    @ViewBuilder func heading(_ title:String) -> some View {
+        if panel == nil {
+            Text(title).font(.headline).frame(maxWidth:.infinity,alignment:.leading)
+        }
     }
 
     func line(_ title: String,_ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action:action) {
             HStack(spacing:14) {
-                Glyph(name:symbol).foregroundStyle(violet).frame(width:24)
+                Image(systemName:symbol).foregroundStyle(studioTint).frame(width:24)
                 Text(title).font(.system(size:16,weight:.medium))
                 Spacer()
                 Image(systemName:"chevron.right").font(.caption).opacity(0.45)
             }.frame(height:44).contentShape(Rectangle())
         }.buttonStyle(.plain)
-    }
-
-    var filePanel: some View {
-        VStack(spacing: 3) {
-            heading("Luma")
-            line("工具与工作区","slider.horizontal.3") { panel = .pro }
-            line(hidePanels ? "显示操作面板" : "专注画布","viewfinder") { hidePanels.toggle(); panel = nil }
-            line("新建画布","plus.square") { panel = .size }
-            #if os(iOS)
-            line("打开 RAW 文件","camera.aperture") { requestRaw() }
-            line("打开照片","photo") { importingLayer = false; panel = nil; showPhotos = true }
-            line("置入照片为图层","photo.badge.plus") { importingLayer = true; panel = nil; showPhotos = true }
-            line("打开分层工程","folder") { panel = nil; openingRaw = false; showFiles = true }
-            #endif
-            line("打开摄影样片","mountain.2") { model.replace(.summit()); panel = nil; switchMode(true) }
-            line("打开示例海报","mountain.2") { model.replace(.alpine()); panel = nil; switchMode(false) }
-            line("适合屏幕","viewfinder") { model.fit(); panel = nil }
-        }.padding(18)
     }
 
     var newPanel: some View {

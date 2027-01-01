@@ -172,7 +172,7 @@ extension Studio {
             if syncGrade == nil && engine == 0 && failures.count < items.count { saveRecipe() }
             let summary = "已保存 \(items.count-failures.count) / \(items.count) 张 \(ext.uppercased()) · \(prefix)"
             transcript = failures.isEmpty ? summary : "\(summary)\n失败序号 \(failures) · \(lastError)"
-            if syncGrade != nil { model.notice = transcript; syncing = false }
+            model.notice = transcript; syncing = false
         }
     }
 }
