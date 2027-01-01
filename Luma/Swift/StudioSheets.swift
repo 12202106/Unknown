@@ -138,8 +138,8 @@ extension Studio {
     }
 
     var filterDesk: some View {
-        VStack(spacing:6) {
-            looksStrip
+        VStack(spacing:PhoneControls.spacing) {
+            looksStrip.frame(maxHeight:.infinity)
             HStack {
                 Button("保存预设",systemImage:"plus") { saveLook() }
                 Spacer()
@@ -147,6 +147,7 @@ extension Studio {
                 Spacer()
                 Button("滤镜",systemImage:"camera.filters") { panel = .effects }
             }.font(.subheadline).buttonStyle(.glass).padding(.horizontal,14)
+                .frame(height:PhoneControls.actions)
         }
     }
 
@@ -165,8 +166,8 @@ extension Studio {
     }
 
     var mobileLayerControls: some View {
-        VStack(spacing:12) {
-            properties
+        VStack(spacing:PhoneControls.spacing) {
+            properties.frame(maxHeight:.infinity)
             HStack(spacing:12) {
                 Button("所有工具",systemImage:"square.grid.2x2") { panel = .pro }
                     .labelStyle(.iconOnly).buttonStyle(.glass).controlSize(.large)
@@ -176,7 +177,7 @@ extension Studio {
                     }
                 }.scrollIndicators(.hidden).contentMargins(.horizontal,8,for:.scrollContent)
                     .padding(.vertical,4).glassEffect()
-            }
+            }.frame(height:PhoneControls.actions)
         }.padding(.horizontal,12)
     }
 

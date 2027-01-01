@@ -67,7 +67,7 @@ struct PhotoRuler: View {
 
 extension Studio {
     var adjustmentDeck: some View {
-        VStack(spacing:2) {
+        VStack(spacing:PhoneControls.spacing) {
             HStack {
                 Button("调整工具",systemImage:"square.grid.2x2") { panel = .modules }
                 Button("自动调光",systemImage:"wand.and.stars") { autoLight() }
@@ -81,9 +81,9 @@ extension Studio {
                 }
             }
             .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
-            .padding(.horizontal,16).frame(minHeight:44)
+            .padding(.horizontal,16).frame(height:PhoneControls.heading)
             dialRow(PhotoDial.photo,active:adjustment)
-            ruler(adjustment)
+            ruler(adjustment).frame(height:PhoneControls.actions)
         }
         .simultaneousGesture(DragGesture(minimumDistance:28).onEnded { gesture in
             if gesture.translation.height < -42 && abs(gesture.translation.width) < 25 {
@@ -92,23 +92,62 @@ extension Studio {
         })
     }
 
+    // Use the same three rows as Adjust. In portrait the readout shares
+    // the first row with the aspect and commit actions.
+    var phoneCropDesk: some View {
+        VStack(spacing:PhoneControls.spacing) {
+            GeometryReader { proxy in
+                let narrow = proxy.size.width < 370
+                cropActions(compact:narrow)
+                    .frame(maxHeight:.infinity)
+                    .overlay {
+                        if model.doc.active.hasPhoto { valueButton(geometryDial) }
+                    }
+            }.frame(height:PhoneControls.heading)
+            if model.doc.active.hasPhoto {
+                dialRow(PhotoDial.crop,active:geometryDial)
+                ruler(geometryDial).frame(height:PhoneControls.actions)
+            } else {
+                cropHint.frame(maxHeight:.infinity)
+            }
+        }
+    }
+
     var cropDesk: some View {
         VStack(spacing:5) {
-            HStack(spacing:12) {
-                aspectMenu.buttonStyle(.glass)
-                Spacer()
-                Button("重置裁剪框",systemImage:"arrow.counterclockwise") { cropAspect = 0; pendingCrop = nil; model.fit() }
-                    .labelStyle(.iconOnly).buttonStyle(.glass)
-                Button("完成") { commitCrop() }.buttonStyle(.glassProminent)
-            }.padding(.horizontal,16)
+            cropActions(compact:false)
             if model.doc.active.hasPhoto {
                 valueButton(geometryDial)
                 dialRow(PhotoDial.crop,active:geometryDial)
                 ruler(geometryDial)
             } else {
-                Text("拖动边框或四角调整裁剪范围").font(.subheadline).foregroundStyle(.secondary)
+                cropHint
             }
         }
+    }
+
+    private var cropHint: some View {
+        Text("拖动边框或四角调整裁剪范围").font(.subheadline).foregroundStyle(.secondary)
+    }
+
+    private func cropActions(compact:Bool) -> some View {
+        HStack(spacing:6) {
+            if compact { aspectMenu.labelStyle(.iconOnly).buttonStyle(.glass) }
+            else { aspectMenu.buttonStyle(.glass) }
+            Spacer(minLength:0)
+            Button("重置裁剪框",systemImage:"arrow.counterclockwise") {
+                cropAspect = 0
+                pendingCrop = nil
+                model.fit()
+            }
+            .labelStyle(.iconOnly).buttonStyle(.glass)
+            if compact {
+                Button("完成",systemImage:"checkmark") { commitCrop() }
+                    .labelStyle(.iconOnly).buttonStyle(.glassProminent)
+            } else {
+                Button("完成") { commitCrop() }.buttonStyle(.glassProminent)
+            }
+        }.padding(.horizontal,compact ? 10 : 16)
     }
 
     private func dialRow(_ choices:[PhotoDial],active:PhotoDial) -> some View {
@@ -152,7 +191,7 @@ extension Studio {
             .onChange(of:active,initial:true) { old,item in
                 withAnimation(old == item || reduceMotion ? nil : .snappy) { reader.scrollTo(item,anchor:.center) }
             }
-        }.frame(height:66)
+        }.frame(height:PhoneControls.dials)
     }
 
     private func valueButton(_ item:PhotoDial) -> some View {

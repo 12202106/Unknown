@@ -5,11 +5,13 @@ extension Studio {
         ![DevelopSection.local,.heal,.looks,.versions,.raw,.curve].contains(section)
     }
 
-    func mobileAdjustments(height:CGFloat) -> some View {
-        let quick = !expandedTools && PhotoDial.photo.contains(where:{ $0.section == section })
-        let limit = min(expandedTools ? 450 : 300, max(148,height * (expandedTools ? 0.56 : 0.41)))
-        return GlassEffectContainer(spacing:10) {
-            if quick {
+    var quickAdjustments: Bool {
+        !expandedTools && PhotoDial.photo.contains(where:{ $0.section == section })
+    }
+
+    var mobileAdjustments: some View {
+        GlassEffectContainer(spacing:10) {
+            if quickAdjustments {
                 adjustmentDeck
             } else {
                 VStack(spacing:4) {
@@ -17,7 +19,7 @@ extension Studio {
                     adjustmentBody(compact:true)
                 }
                 .padding(.horizontal,18).padding(.vertical,10)
-                .frame(height:limit,alignment:.top)
+                .frame(maxHeight:.infinity,alignment:.top)
                 .glassEffect(.regular,in:.rect(cornerRadius:32))
                 .glassEffectID("adjustments",in:glassIDs)
                 .padding(.horizontal,12)

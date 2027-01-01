@@ -34,7 +34,7 @@ while IFS=$'\t' read -r kind device name; do
     xcrun simctl install "$device" "$app"
     xcrun simctl status_bar "$device" override --time 09:41 --batteryState charged --batteryLevel 100
     if [[ $kind == iPhone ]]; then
-        scenes=(adjust curve filters crop tools layers landscape-curve)
+        scenes=(adjust curve filters crop tools layers switch-tabs landscape-curve)
     else
         scenes=(landscape-curve landscape-color)
     fi
@@ -42,8 +42,22 @@ while IFS=$'\t' read -r kind device name; do
         prefix="$PWD/.build/screens/$kind-$scene"
         launch=$(xcrun simctl launch --stdout="$prefix.out" --stderr="$prefix.err"  --terminate-running-process "$device" studio.luma.editor -LumaScene "$scene" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN)
         echo "$launch"
-        sleep 8
-        xcrun simctl io "$device" screenshot "$prefix.png"
+        if [[ $scene == switch-tabs ]]; then
+            sleep 2
+            xcrun simctl io "$device" recordVideo --codec=h264 --force "$prefix.mp4" &
+            recorder=$!
+            for ((attempt=0; attempt<45; attempt++)); do
+                if grep -q 'TabTrace end' "$prefix.err"; then break; fi
+                sleep 1
+            done
+            kill -INT "$recorder" 2>/dev/null || true
+            wait "$recorder" || echo "Screen recording unavailable"
+            cat "$prefix.err"
+            python3 Tests/check-tab-switch.py "$prefix.err"
+        else
+            sleep 8
+            xcrun simctl io "$device" screenshot "$prefix.png"
+        fi
         if ! kill -0 "${launch##* }" 2>/dev/null; then
             sleep 4
             tail -60 "$prefix.err" || true

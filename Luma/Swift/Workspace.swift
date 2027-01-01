@@ -14,6 +14,45 @@ enum WorkspaceTab: String, CaseIterable {
     }
 }
 
+// A tab contributes its native safe content area. The editor lives above
+// that area once, outside the pages UIKit switches between.
+private struct PhoneTabs<Background: View, Editor: View>: View {
+    @Binding var selection: WorkspaceTab
+    let background: Background
+    @ViewBuilder let editor: (CGSize) -> Editor
+    @State private var contentSize = CGSize.zero
+
+    var body: some View {
+        TabView(selection:$selection) {
+            ForEach(WorkspaceTab.allCases,id:\.self) { tab in
+                Tab(tab.rawValue,systemImage:tab.symbol,value:tab) {
+                    Color.clear
+                        .background { background }
+                        .onGeometryChange(for:CGSize.self) { $0.size } action: { size in
+                            guard size.width > 0, size.height > 0, size != contentSize else { return }
+                            contentSize = size
+                        }
+                }
+            }
+        }
+        .tabBarMinimizeBehavior(.never)
+        .overlay(alignment:.top) {
+            if contentSize != .zero {
+                editor(contentSize)
+                    .frame(width:contentSize.width,height:contentSize.height)
+            }
+        }
+    }
+}
+
+enum PhoneControls {
+    static let heading: CGFloat = 44
+    static let dials: CGFloat = 66
+    static let actions: CGFloat = 52
+    static let spacing: CGFloat = 2
+    static let height = heading + dials + actions + spacing * 2
+}
+
 extension Studio {
     var currentTab: WorkspaceTab {
         if !developing { return model.tool == .crop ? .crop : .tools }
@@ -47,19 +86,7 @@ extension Studio {
     var workspace: some View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 740 || proxy.size.width > proxy.size.height
-            if wide || hidePanels {
-                editorPage(wide: wide)
-            } else {
-                // Let the system own the glass, hit testing, spring and scrub gesture.
-                TabView(selection: Binding(get: { currentTab }, set: changeTab)) {
-                    ForEach(WorkspaceTab.allCases, id: \.self) { tab in
-                        Tab(tab.rawValue, systemImage: tab.symbol, value: tab) {
-                            editorPage(wide: false, page:tab)
-                        }
-                    }
-                }
-                .tabBarMinimizeBehavior(.never)
-            }
+            editorPage(wide:wide)
         }
         .tint(studioTint)
         .onChange(of:model.doc.size) { _,_ in pendingCrop = nil }
@@ -98,25 +125,31 @@ extension Studio {
         }
     }
 
-    private func editorPage(wide: Bool, page:WorkspaceTab? = nil) -> some View {
+    private func editorPage(wide: Bool) -> some View {
         NavigationStack {
             GeometryReader { proxy in
-                ZStack {
-                    backdrop
-                    if let page, page != currentTab { Color.clear } else if hidePanels {
-                        stage.overlay(alignment:.bottom) {
-                            Button("显示工具",systemImage:"viewfinder") { toggleFocus() }
-                                .buttonStyle(.glass).padding()
+                if wide || hidePanels {
+                    ZStack {
+                        backdrop
+                        if hidePanels {
+                            stage.overlay(alignment:.bottom) {
+                                Button("显示工具",systemImage:"viewfinder") { toggleFocus() }
+                                    .buttonStyle(.glass).padding()
+                            }
+                        } else {
+                            landscapeEditor(proxy.size)
                         }
-                    } else if wide {
-                        landscapeEditor(proxy.size)
-                    } else {
-                        phoneEditor(proxy.size)
                     }
-                }.frame(width:proxy.size.width,height:proxy.size.height)
+                    .frame(width:proxy.size.width,height:proxy.size.height)
+                } else {
+                    PhoneTabs(selection:Binding(get:{ currentTab },set:changeTab),
+                              background:backdrop) { size in
+                        phoneEditor(size)
+                    }
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { editorToolbar(wide: wide) }
+            .toolbar { editorToolbar(wide:wide) }
             .toolbar(hidePanels ? .hidden : .visible,for:.navigationBar)
         }
     }
@@ -140,24 +173,41 @@ extension Studio {
     }
 
     private func phoneEditor(_ size: CGSize) -> some View {
-        VStack(spacing:10) {
+        // Only opening an inspector can ask for more space. Never measure the
+        // canvas from the intrinsic height of a particular tab's controls.
+        let inspector = developing && currentTab != .filters && !quickAdjustments
+        let height = inspector ? max(PhoneControls.height,
+            min(expandedTools ? 450 : 300,size.height * (expandedTools ? 0.56 : 0.41))) : PhoneControls.height
+        return VStack(spacing:10) {
             stage
                 .overlay(alignment:.topTrailing) {
                     if developing && mobileHistogram { smallHistogram }
                 }
                 .overlay(alignment:.bottomTrailing) { zoomReset }
                 .frame(maxWidth:.infinity,maxHeight:.infinity)
-            if currentTab == .crop {
-                cropDesk
-            } else if currentTab == .filters {
-                filterDesk
-            } else if developing {
-                mobileAdjustments(height:size.height)
-            } else {
-                mobileLayerControls
+            ZStack {
+                phoneControls
+                    .id(currentTab)
+                    .transition(.opacity)
             }
+            .frame(maxWidth:.infinity)
+            .frame(height:height)
+            .animation(reduceMotion ? nil : .easeInOut(duration:0.20),value:currentTab)
         }
-        .padding(.bottom,6)
+        .padding(.bottom,8)
+        .animation(reduceMotion ? nil : .smooth(duration:0.26),value:height)
+    }
+
+    @ViewBuilder private var phoneControls: some View {
+        if currentTab == .crop {
+            phoneCropDesk
+        } else if currentTab == .filters {
+            filterDesk
+        } else if developing {
+            mobileAdjustments
+        } else {
+            mobileLayerControls
+        }
     }
 
     private func landscapeEditor(_ size: CGSize) -> some View {
@@ -235,11 +285,11 @@ extension Studio {
                 Button("重做",systemImage:"arrow.uturn.forward") { navigateHistory(true) }
                     .disabled(model.future.isEmpty)
             }
-            if developing {
+            if developing || !wide {
                 Button("对比原片",systemImage:"rectangle.split.2x1") {
                     compare.toggle()
                     if compare { split = 0.5; model.fit(); eyedropper = false }
-                }.tint(compare ? studioTint : .primary).accessibilityValue(compare ? "开启" : "关闭")
+                }.disabled(!developing).tint(compare ? studioTint : .primary).accessibilityValue(compare ? "开启" : "关闭")
             }
         }
         ToolbarSpacer(.fixed,placement:.topBarTrailing)

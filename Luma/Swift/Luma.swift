@@ -183,6 +183,12 @@ struct Studio: View {
                 Artboard(project:displayDoc, scale:scale, draft:draft,
                          translation: model.tool == .move ? translation : .zero,
                          fast:quickProof,warnings:developing && clipWarning && !compare)
+                    #if targetEnvironment(simulator)
+                    .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame in
+                        TabTrace.event("canvas \(frame)")
+                    }
+                    .onDisappear { TabTrace.event("unmounted") }
+                    #endif
                     .background(Checker())
                     .overlay { stageOverlay(scale:scale,size:size) }
                     .offset(model.pan)
