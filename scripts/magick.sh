@@ -27,6 +27,13 @@ if [[ "$target" != linux ]]; then
  export AR="$(xcrun -f ar)" RANLIB="$(xcrun -f ranlib)"
  export CFLAGS="-O2 -target $triple -isysroot $sdk -fvisibility=hidden"
  export CPPFLAGS="-target $triple -isysroot $sdk"
+ # Some Apple SDKs link getentropy but omit the header ImageMagick expects.
+ # Use Apple's system random source for its 64-byte request on those SDKs.
+ if [[ ! -f "$sdk/usr/include/sys/random.h" ]]; then
+   mkdir -p apple-compat/sys
+   printf '%s\n' '#include <stdlib.h>' '#define getentropy(p,n) (arc4random_buf((p),(n)),0)' > apple-compat/sys/random.h
+   export CPPFLAGS="$CPPFLAGS -I$PWD/apple-compat"
+ fi
  export LDFLAGS="-target $triple -isysroot $sdk"
  export PKG_CONFIG_LIBDIR=/nonexistent
  # The release's config.guess has a /usr/bin/sh shebang, absent on macOS.
