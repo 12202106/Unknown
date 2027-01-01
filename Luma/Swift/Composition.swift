@@ -35,6 +35,22 @@ extension Studio {
         model.tool = .move
     }
 
+    var cropLayout: CropBounds { CropBounds(canvas:model.doc.frame,aspect:cropAspect) }
+
+    var cropBounds: CGRect {
+        if let box = pendingCrop, model.doc.frame.contains(box) { return box }
+        return cropLayout.initial
+    }
+
+    func commitCrop() {
+        let bounds = cropBounds
+        model.crop(to:bounds)
+        guard model.notice == nil else { return }
+        pendingCrop = nil
+        if model.doc.active.hasPhoto { changeTab(.adjust) }
+        else { choose(.move) }
+    }
+
     var aspectMenu: some View {
         let labels = ["自由","1:1","4:5","3:2","16:9","9:16"]
         let values: [CGFloat] = [0,1,4/5,3/2,16/9,9/16]
@@ -42,7 +58,7 @@ extension Studio {
             ForEach(labels.indices,id:\.self) { i in
                 Button(labels[i]) {
                     cropAspect = values[i]
-                    model.selection = nil
+                    pendingCrop = nil
                 }
             }
         } label: {
@@ -51,15 +67,7 @@ extension Studio {
     }
 
     func drawRect(_ a:CGPoint,_ b:CGPoint)->CGRect {
-        var x = b.x-a.x, y = b.y-a.y
-        if model.tool == .crop && cropAspect>0 {
-            guard model.doc.frame.contains(a) else { return .zero }
-            let maxW = x>0 ? model.doc.size.width-a.x : a.x
-            let maxH = y>0 ? model.doc.size.height-a.y : a.y
-            let w = min(maxW,maxH*cropAspect,max(abs(x),abs(y)*cropAspect))
-            x = x>0 ? w : -w
-            y = y>0 ? w/cropAspect : -w/cropAspect
-        }
+        let x = b.x-a.x, y = b.y-a.y
         return CGRect(x:min(a.x,a.x+x),y:min(a.y,a.y+y),width:abs(x),height:abs(y))
     }
 }
@@ -81,7 +89,24 @@ struct CropGrid: View {
                 path.move(to:CGPoint(x:box.minX,y:y))
                 path.addLine(to:CGPoint(x:box.maxX,y:y))
             }
-            ctx.stroke(path,with:.color(.white.opacity(0.9)),lineWidth:1)
+            ctx.stroke(path,with:.color(.white.opacity(0.55)),lineWidth:0.75)
+            ctx.stroke(Path(box),with:.color(.white),lineWidth:1.5)
+            var grips = Path()
+            let length = min(19,box.width/5,box.height/5)
+            for x in [box.minX,box.maxX] {
+                for y in [box.minY,box.maxY] {
+                    grips.move(to:CGPoint(x:x+(x == box.minX ? length : -length),y:y))
+                    grips.addLine(to:CGPoint(x:x,y:y))
+                    grips.addLine(to:CGPoint(x:x,y:y+(y == box.minY ? length : -length)))
+                }
+                grips.move(to:CGPoint(x:x,y:box.midY-length/2))
+                grips.addLine(to:CGPoint(x:x,y:box.midY+length/2))
+            }
+            for y in [box.minY,box.maxY] {
+                grips.move(to:CGPoint(x:box.midX-length/2,y:y))
+                grips.addLine(to:CGPoint(x:box.midX+length/2,y:y))
+            }
+            ctx.stroke(grips,with:.color(.white),style:StrokeStyle(lineWidth:4,lineCap:.square))
         }
     }
 }

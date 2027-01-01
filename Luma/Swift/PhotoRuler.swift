@@ -97,17 +97,16 @@ extension Studio {
             HStack(spacing:12) {
                 aspectMenu.buttonStyle(.glass)
                 Spacer()
-                Button("清除选区",systemImage:"arrow.counterclockwise") { model.selection = nil }
+                Button("重置裁剪框",systemImage:"arrow.counterclockwise") { cropAspect = 0; pendingCrop = nil; model.fit() }
                     .labelStyle(.iconOnly).buttonStyle(.glass)
-                Button("裁剪") { model.crop() }
-                    .buttonStyle(.glassProminent).disabled(model.selection == nil)
+                Button("完成") { commitCrop() }.buttonStyle(.glassProminent)
             }.padding(.horizontal,16)
             if model.doc.active.hasPhoto {
                 valueButton(geometryDial)
                 dialRow(PhotoDial.crop,active:geometryDial)
                 ruler(geometryDial)
             } else {
-                Text("在画布上拖出裁剪范围").font(.subheadline).foregroundStyle(.secondary)
+                Text("拖动边框或四角调整裁剪范围").font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }

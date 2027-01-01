@@ -157,10 +157,11 @@ extension Studio {
         } else if developing,section == .local, showOverlay,let i = localIndex {
             let c = model.doc.active.masks[i]
             if c.visible { MaskGuide(layer:model.doc.active,correction:c,scale:scale) }
+        } else if model.tool == .crop {
+            CropGrid(rect:dragBox?.bounds ?? cropBounds,scale:scale)
         } else if let rect = dragBox ?? model.selection {
             rect.path(scale).stroke(.black,lineWidth:2)
             rect.path(scale).stroke(.white,style:StrokeStyle(lineWidth:1.5,dash:[5,4]))
-            if model.tool == .crop { CropGrid(rect:rect.bounds,scale:scale) }
         }
     }
 }

@@ -5,6 +5,11 @@ import UIKit
 extension Studio {
     func choose(_ tool: Tool) {
         if developing { switchMode(false) }
+        if tool == .crop {
+            cropAspect = 0
+            pendingCrop = nil
+            model.fit()
+        }
         model.tool = tool
         if tool == .adjust {
             if model.doc.active.kind == .ink && model.doc.active.strokes.isEmpty,
@@ -61,7 +66,7 @@ extension Studio {
             case .select, .crop, .lasso:
                 if model.tool == .crop { aspectMenu } else { Text(model.selection == nil ? "拖动选区" : "已选") }
                 Button("取消") { model.selection = nil }
-                if model.tool == .crop { Button("裁剪") { model.crop() } }
+                if model.tool == .crop { Button("裁剪") { commitCrop() } }
                 else {
                     Button("通过拷贝") { copySelection() }
                     Button("蒙版") { model.makeMask() }

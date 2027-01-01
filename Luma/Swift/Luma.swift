@@ -50,6 +50,7 @@ struct Studio: View {
     @State var renameValue = ""
     @State var showOverlay = true
     @State var cropAspect: CGFloat = 0
+    @State var pendingCrop: CGRect?
     @State var eyedropper = false
     @State var sampled: PixelSample?
     @State var clipWarning = false
@@ -238,7 +239,10 @@ struct Studio: View {
                     if dragBox == nil { dragBox = Region(bounds:CGRect(origin:q,size:.zero)) }
                     dragBox?.points.append(q)
                     if let box = dragBox?.bounds { dragBox?.bounds = box.union(CGRect(origin:q,size:.zero)) }
-                case .crop, .select, .shape, .gradient:
+                case .crop:
+                    let box = cropLayout.dragging(cropBounds,from:start,to:p,reach:22/scale)
+                    dragBox = Region(bounds:box)
+                case .select, .shape, .gradient:
                     let box = drawRect(start,p)
                     let area = box.intersection(model.doc.frame)
                     dragBox = area.isEmpty ? nil : Region(bounds:area)
@@ -271,7 +275,9 @@ struct Studio: View {
                         model.checkpoint()
                         model.doc.active.translate(CGSize(width:translation.width/scale,height:translation.height/scale))
                     }
-                case .select, .crop: model.selection = dragBox
+                case .crop:
+                    if let box = dragBox?.bounds { pendingCrop = box }
+                case .select: model.selection = dragBox
                 case .lasso: model.selection = (dragBox?.points.count ?? 0) > 2 ? dragBox : nil
                 case .mask: model.makeMask()
                 case .shape, .gradient:

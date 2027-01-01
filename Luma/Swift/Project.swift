@@ -234,12 +234,14 @@ struct Editor {
         doc.index = min(doc.index, doc.layers.count - 1)
     }
 
-    mutating func crop() {
-        guard let rect = selection?.bounds.integral.intersection(doc.frame), rect.width >= 8, rect.height >= 8 else {
-            notice = "先在画布上拖出裁剪范围"
+    mutating func crop(to bounds: CGRect) {
+        let rect = bounds.integral.intersection(doc.frame)
+        guard rect.width >= 8, rect.height >= 8 else {
+            notice = "裁剪区域太小"
             return
         }
-        checkpoint()
+        if rect == doc.frame { return }
+        checkpoint("裁剪")
         for i in doc.layers.indices {
             doc.layers[i].translate(CGSize(width: -rect.minX, height: -rect.minY))
         }

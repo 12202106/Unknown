@@ -28,7 +28,8 @@ struct WorkbenchCommands: Commands {
             Button("保存分层工程") { act?(.save) }.keyboardShortcut("s")
             Button("导出 PNG") { act?(.png) }.keyboardShortcut("e",modifiers:[.command,.shift])
         }
-        CommandGroup(after:.undoRedo) {
+        // Replace the system group. Appending the same shortcuts crashes UIMenuBuilder on iOS 26.
+        CommandGroup(replacing:.undoRedo) {
             Button("撤销画布操作") { act?(.undo) }.keyboardShortcut("z")
             Button("重做画布操作") { act?(.redo) }.keyboardShortcut("z",modifiers:[.command,.shift])
         }

@@ -32,8 +32,6 @@ extension Studio {
             selectModule(tab == .filters ? .looks : lastAdjustment)
         case .crop:
             switchMode(false)
-            model.selection = nil
-            model.fit()
             choose(.crop)
         case .tools:
             switchMode(false)
@@ -64,6 +62,7 @@ extension Studio {
             }
         }
         .tint(studioTint)
+        .onChange(of:model.doc.size) { _,_ in pendingCrop = nil }
         .disabled(busy)
         .overlay { if busy && panel == nil { progressHUD } }
         .sheet(isPresented: Binding(get: { panel != nil }, set: { if !$0 { panel = nil } }),

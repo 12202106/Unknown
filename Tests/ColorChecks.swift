@@ -158,6 +158,28 @@ struct ColorChecks {
             }
             check(dial.rawValue+" round trip",roundTrips)
         }
+        let page = CGRect(x:0,y:0,width:900,height:600)
+        let square = CropBounds(canvas:page,aspect:1)
+        let startBox = square.initial
+        check("centered crop",startBox == CGRect(x:150,y:0,width:600,height:600))
+        let corner = square.dragging(startBox,from:CGPoint(x:150,y:0),to:CGPoint(x:250,y:160),reach:22)
+        check("opposite corner fixed",corner == CGRect(x:310,y:160,width:440,height:440))
+        let slide = square.dragging(corner,from:CGPoint(x:500,y:350),to:CGPoint(x:-1200,y:1200),reach:22)
+        check("crop clamped",slide == CGRect(x:0,y:160,width:440,height:440))
+        let side = square.dragging(startBox,from:CGPoint(x:750,y:300),to:CGPoint(x:550,y:350),reach:22)
+        check("side retains aspect",side == CGRect(x:150,y:100,width:400,height:400))
+        let free = CropBounds(canvas:page,aspect:0)
+        let thin = free.dragging(page,from:.zero,to:CGPoint(x:1600,y:1700),reach:22)
+        check("positive size",thin == CGRect(x:892,y:592,width:8,height:8))
+        var cropEditor = Editor()
+        let oldPage = cropEditor.doc.frame
+        cropEditor.crop(to:oldPage)
+        check("unchanged crop",cropEditor.past.isEmpty)
+        cropEditor.crop(to:corner)
+        check("crop moves layers",cropEditor.doc.active.bounds.origin == CGPoint(x:-310,y:-160) &&
+              cropEditor.doc.size == corner.size && cropEditor.past.count == 1)
+        cropEditor.undo()
+        check("undo crop",cropEditor.doc.frame == oldPage && cropEditor.doc.active.bounds == oldPage)
         print("Passed \(passed) | Failed \(failed.count)  "+failed.joined(separator:", "))
         if !failed.isEmpty { exit(1) }
     }
