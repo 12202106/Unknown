@@ -158,6 +158,34 @@ struct ColorChecks {
             }
             check(dial.rawValue+" round trip",roundTrips)
         }
+        var source = Project.summit().active
+        for look in Look.builtins.dropFirst() {
+            let recipe = LookAdjustment(layerID:source.id,source:Grade(),look:look)
+            check(look.name+" full strength",recipe.result == look.grade)
+        }
+        source.grade.exposure = 0.45
+        source.grade.curves[1].knots[1].y = 0.19
+        source.grade.lens.vertical = 0.25
+        source.grade.detail.texture = 0.31
+        source.grade.warmth = -0.4
+        var mixLook = LookAdjustment(layerID:source.id,source:source.grade,look:Look.builtins[1])
+        mixLook.amount = 0
+        check("look zero restores source",mixLook.result == source.grade)
+        mixLook.amount = 0.5
+        let half = mixLook.result
+        check("look midpoint",abs(half.warmth + 0.105) < 1e-6 && half.mix.fade == 0.125)
+        check("look preserves adjustments",half.exposure == source.grade.exposure && half.curves == source.grade.curves &&
+              half.lens == source.grade.lens && half.detail == source.grade.detail)
+        var changed = source
+        changed.grade = half
+        check("look tracks current grade",mixLook.matches(changed) && !mixLook.matches(source))
+        changed.id = UUID()
+        check("look is layer specific",!mixLook.matches(changed))
+        check("valid look strengths",Look.builtins.dropFirst().allSatisfy { look in
+            (0...100).allSatisfy { step in
+                LookAdjustment(layerID:source.id,source:source.grade,look:look,amount:Double(step)/100).result.valid
+            }
+        })
         let page = CGRect(x:0,y:0,width:900,height:600)
         let square = CropBounds(canvas:page,aspect:1)
         let startBox = square.initial

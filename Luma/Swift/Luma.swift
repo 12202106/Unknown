@@ -46,6 +46,7 @@ struct Studio: View {
     @State var subtract = false
     @State var brushRadius = 0.06
     @State var savedLooks: [Look] = []
+    @State var lookAdjustment: LookAdjustment?
     @State var copiedGrade: Grade?
     @State var renameValue = ""
     @State var showOverlay = true

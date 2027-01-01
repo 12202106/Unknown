@@ -44,35 +44,93 @@ extension Studio {
         }
     }
 
-    var looksStrip:some View {
-        ScrollView(.horizontal,showsIndicators:false) {
-            HStack(spacing:8) {
-                ForEach(Look.builtins+savedLooks) { look in lookButton(look) }
-            }.padding(.vertical,6).padding(.horizontal,3)
-        }.frame(height:96)
+    var appliedLook: LookAdjustment? {
+        guard let edit = lookAdjustment, edit.matches(model.doc.active) else { return nil }
+        return edit
     }
 
-    func lookButton(_ look:Look) -> some View {
-        var base = model.doc.active.ungraded
-        base.grade = look.grade
-        let isActive = model.doc.active.grade == look.grade
-        return Button {
-            guard model.doc.active.editable else { return }
+    var looksStrip:some View {
+        let current = appliedLook
+        return ScrollView(.horizontal,showsIndicators:false) {
+            HStack(spacing:10) {
+                ForEach(Look.builtins+savedLooks) { look in
+                    lookButton(look,current:current)
+                }
+            }
+            .scrollTargetLayout().padding(.vertical,6)
+        }
+        .contentMargins(.horizontal,16,for:.scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .frame(height:96)
+    }
+
+    func applyLook(_ look:Look) {
+        guard model.doc.active.editable else { return }
+        if sliderActive { editEnd() }
+        let active = model.doc.active
+        let before = appliedLook
+        let next = look.id != "base" && Look.builtins.contains(look)
+            ? LookAdjustment(layerID:active.id,source:before?.source ?? active.grade,look:look) : nil
+        let grade = next?.result ?? (look.id == "base" ? (before?.source ?? Grade()) : look.grade)
+        if grade != active.grade {
             model.checkpoint("预设 · "+look.name)
-            model.doc.active.grade = look.grade
-        } label: {
-            VStack(spacing:4) {
+            model.doc.active.grade = grade
+        }
+        lookAdjustment = next
+    }
+
+    private func lookButton(_ look:Look,current:LookAdjustment?) -> some View {
+        var base = model.doc.active.ungraded
+        let source = current?.source ?? model.doc.active.grade
+        if look.id == "base" {
+            base.grade = current?.source ?? Grade()
+        } else if Look.builtins.contains(look) {
+            base.grade = LookAdjustment(layerID:base.id,source:source,look:look).result
+        } else {
+            base.grade = look.grade
+        }
+        let isActive = current.map { $0.look.id == look.id } ?? (model.doc.active.grade == look.grade)
+        let name = look.id == "base" && current != nil && source != Grade() ? "应用前" : look.name
+        return Button { applyLook(look) } label: {
+            VStack(spacing:5) {
                 Group {
                     if let proof = PhotoCache.shared.render(base,scale:0.04,thumbnail:true) {
                         proof.image.scaledToFill()
                     } else {
                         Plane(layer:base,scale:0.06)
                     }
-                }.frame(width:66,height:57).clipShape(RoundedRectangle(cornerRadius:6))
-                    .overlay(RoundedRectangle(cornerRadius:6).stroke(isActive ? studioTint : .clear,lineWidth:2))
-                Text(look.name).font(.caption2).foregroundStyle(isActive ? studioTint : .white)
+                }
+                .frame(width:64,height:60).clipShape(RoundedRectangle(cornerRadius:7))
+                .padding(3)
+                .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(isActive ? studioTint : .clear,lineWidth:2))
+                Text(name).font(.caption2.weight(.medium)).foregroundStyle(isActive ? studioTint : Color.primary)
             }
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    @ViewBuilder var lookAmount: some View {
+        if let current = appliedLook {
+            HStack(spacing:8) {
+                Slider(value:Binding(get:{ current.amount },set:{ amount in
+                    guard var edit = appliedLook, edit.layerID == current.layerID,
+                          edit.look.id == current.look.id, model.doc.active.editable else { return }
+                    guard edit.amount != amount else { return }
+                    editStart("滤镜强度")
+                    edit.amount = amount
+                    model.doc.active.grade = edit.result
+                    lookAdjustment = edit
+                }),in:0...1,step:0.01,onEditingChanged:{ editing in
+                    if !editing && sliderActive { editEnd() }
+                })
+                .tint(.primary).controlSize(.small)
+                .accessibilityLabel(current.look.name+"强度")
+                Text(current.amount,format:.percent.precision(.fractionLength(0)))
+                    .font(.footnote.monospacedDigit()).frame(minWidth:40,alignment:.trailing)
+            }.disabled(!model.doc.active.editable)
+        }
     }
 
     func saveLook() {
@@ -85,6 +143,7 @@ extension Studio {
     var presetTools:some View {
         VStack(spacing:8) {
             looksStrip
+            lookAmount
             line("存为自定预设","plus") {
                 saveLook()
             }

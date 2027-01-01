@@ -82,6 +82,53 @@ struct Look: Identifiable, Codable, Equatable {
     }()
 }
 
+// Built-in looks specify only the controls they change. While auditioning
+// them, always mix from the same grade so switching looks never stacks them.
+struct LookAdjustment {
+    let layerID: UUID
+    let source: Grade
+    let look: Look
+    var amount: Double = 1
+
+    func matches(_ layer: Layer) -> Bool {
+        layer.id == layerID && layer.grade == result
+    }
+
+    var result: Grade {
+        let t = min(1,max(0,amount))
+        guard t > 0 else { return source }
+        let target = look.grade
+        func blend(_ a: Double, _ b: Double) -> Double {
+            b == 0 ? a : a * (1-t) + b * t
+        }
+        var value = source
+        value.exposure = blend(source.exposure,target.exposure)
+        value.highlights = blend(source.highlights,target.highlights)
+        value.shadows = blend(source.shadows,target.shadows)
+        value.warmth = blend(source.warmth,target.warmth)
+        value.tint = blend(source.tint,target.tint)
+        var mix = source.mix
+        let recipe = target.mix
+        mix.vibrance = blend(mix.vibrance,recipe.vibrance)
+        mix.saturation = blend(mix.saturation,recipe.saturation)
+        mix.contrast = blend(mix.contrast,recipe.contrast)
+        mix.fade = blend(mix.fade,recipe.fade)
+        mix.vignette = blend(mix.vignette,recipe.vignette)
+        mix.grain = blend(mix.grain,recipe.grain)
+        for i in mix.bands.indices {
+            let a = mix.bands[i], b = recipe.bands[i]
+            mix.bands[i] = Band(hue:blend(a.hue,b.hue),saturation:blend(a.saturation,b.saturation),
+                                luminance:blend(a.luminance,b.luminance))
+        }
+        for i in mix.wheels.indices where recipe.wheels[i] != .zero {
+            let a = mix.wheels[i], b = recipe.wheels[i]
+            mix.wheels[i] = CGPoint(x:a.x*(1-t)+b.x*t,y:a.y*(1-t)+b.y*t)
+        }
+        value.mix = mix
+        return value
+    }
+}
+
 extension Grade {
     var mix: Mixer {
         get { mixer ?? Mixer() }

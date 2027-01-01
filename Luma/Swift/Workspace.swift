@@ -171,7 +171,8 @@ extension Studio {
                         .frame(width:proxy.size.width,height:proxy.size.height)
                         .clipped()
                         .blur(radius: min(proxy.size.width,proxy.size.height)*0.07, opaque:true)
-                        .overlay(.black.opacity(0.65))
+                        .saturation(0.35)
+                        .overlay(.black.opacity(0.76))
                 }
             }
         }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
@@ -261,18 +262,18 @@ extension Studio {
                 documentMenu
             } label: {
                 HStack(spacing:5) {
-                    Image(systemName:"folder")
+                    if wide { Image(systemName:"folder") }
                     Text(model.doc.name).font(.subheadline.weight(.semibold))
-                        .lineLimit(1).frame(maxWidth:wide ? 128 : 72)
-                    Image(systemName:"chevron.down").font(.caption2.bold())
+                        .lineLimit(1).truncationMode(.middle).frame(maxWidth:wide ? 128 : 66)
+                    Image(systemName:"chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
                 }.lineLimit(1)
-            }.accessibilityLabel("文件，"+model.doc.name)
+            }.tint(.primary).accessibilityLabel("文件，"+model.doc.name)
         }
         ToolbarItem(placement:.topBarLeading) {
             Button("图层",systemImage:"square.3.layers.3d") {
                 if wide && !developing && model.tool != .crop { inspector = 0 }
                 else { panel = .layers }
-            }
+            }.tint(.primary)
         }
         if wide {
             ToolbarItem(placement:.principal) {
@@ -285,10 +286,10 @@ extension Studio {
         }
         ToolbarItemGroup(placement:.topBarTrailing) {
             Button("撤销",systemImage:"arrow.uturn.backward") { navigateHistory(false) }
-                .disabled(model.past.isEmpty)
+                .disabled(model.past.isEmpty).tint(.primary)
             if wide {
                 Button("重做",systemImage:"arrow.uturn.forward") { navigateHistory(true) }
-                    .disabled(model.future.isEmpty)
+                    .disabled(model.future.isEmpty).tint(.primary)
             }
             if developing || !wide {
                 Button("对比原片",systemImage:"rectangle.split.2x1") {
@@ -307,6 +308,7 @@ extension Studio {
                 Button("快速导出 JPEG",systemImage:"square.and.arrow.up") { export(.jpeg) }
                 Button("保存分层工程",systemImage:"folder") { export(.json) }
             } label: { Label("导出",systemImage:"square.and.arrow.up") }
+            .tint(.primary)
         }
     }
 

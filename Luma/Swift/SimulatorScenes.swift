@@ -36,6 +36,9 @@ extension Studio {
                 TabTrace.event("end")
             } catch { return }
         case "filters": changeTab(.filters)
+        case "film":
+            changeTab(.filters)
+            applyLook(Look.builtins[1])
         case "layers": panel = .layers
         case "crop": changeTab(.crop)
         case "tools": changeTab(.tools)

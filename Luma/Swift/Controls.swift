@@ -27,7 +27,9 @@ extension Studio {
         }.buttonStyle(.plain).accessibilityLabel("前景色")
     }
 
-    var properties: some View {
+    var properties: some View { toolProperties(includeHand:true) }
+
+    func toolProperties(includeHand:Bool) -> some View {
         HStack(spacing: 7) {
             switch model.tool {
             case .brush, .eraser:
@@ -82,7 +84,7 @@ extension Studio {
                 Slider(value:$model.zoom,in:0.3...8)
                 Button("复位") { model.fit() }
             }
-            if model.tool != .hand {
+            if includeHand && model.tool != .hand {
                 icon("hand.raised","平移画布") { model.tool = .hand }
             }
         }

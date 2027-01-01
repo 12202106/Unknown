@@ -140,14 +140,24 @@ extension Studio {
     var filterDesk: some View {
         VStack(spacing:PhoneControls.spacing) {
             looksStrip.frame(maxHeight:.infinity)
-            HStack {
-                Button("保存预设",systemImage:"plus") { saveLook() }
-                Spacer()
-                Button("管理预设",systemImage:"swatchpalette") { panel = .presets }
-                Spacer()
-                Button("滤镜",systemImage:"camera.filters") { panel = .effects }
-            }.font(.subheadline).buttonStyle(.glass).padding(.horizontal,14)
-                .frame(height:PhoneControls.actions)
+            HStack(spacing:14) {
+                Menu {
+                    Button("存为预设",systemImage:"plus") { saveLook() }
+                    Button("管理预设",systemImage:"swatchpalette") { panel = .presets }
+                } label: {
+                    HStack(spacing:5) {
+                        Text("预设")
+                        Image(systemName:"chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
+                    }.frame(minHeight:44)
+                }.tint(.primary)
+                if appliedLook == nil { Spacer() }
+                lookAmount
+                Button { panel = .effects } label: {
+                    Label("图像效果",systemImage:"slider.horizontal.3").fixedSize().frame(minHeight:44)
+                }.buttonStyle(.plain)
+            }
+            .font(.subheadline.weight(.medium)).padding(.horizontal,20)
+            .frame(height:PhoneControls.actions)
         }
     }
 
@@ -167,18 +177,60 @@ extension Studio {
 
     var mobileLayerControls: some View {
         VStack(spacing:PhoneControls.spacing) {
-            properties.frame(maxHeight:.infinity)
-            HStack(spacing:12) {
-                Button("所有工具",systemImage:"square.grid.2x2") { panel = .pro }
-                    .labelStyle(.iconOnly).buttonStyle(.glass).controlSize(.large)
-                ScrollView(.horizontal) {
-                    HStack(spacing:5) {
-                        ForEach(Tool.allCases.filter { $0 != .crop },id:\.self) { item in toolIcon(item) }
+            toolProperties(includeHand:false).frame(maxHeight:.infinity).tint(.primary)
+            GeometryReader { proxy in
+                let width = max(0,proxy.size.width-32)
+                let slots = max(4,Int(width/59))
+                let cell = floor(width/CGFloat(slots))
+                HStack(spacing:0) {
+                    ScrollViewReader { reader in
+                        ScrollView(.horizontal) {
+                            HStack(spacing:0) {
+                                namedTool(.move,width:cell)
+                                namedTool(.select,width:cell)
+                                namedTool(.brush,width:cell)
+                                toolChoice("修复","bandage",width:cell) { openPhotoTool(.heal) }
+                                toolChoice("蒙版","circle.dashed",width:cell) { openPhotoTool(.local) }
+                                ForEach([Tool.eraser,.lasso,.type,.gradient,.shape,.mask,.adjust,.hand],id:\.self) {
+                                    namedTool($0,width:cell)
+                                }
+                            }.scrollTargetLayout()
+                        }
+                        .scrollIndicators(.hidden)
+                        .scrollTargetBehavior(.viewAligned)
+                        .onChange(of:model.tool,initial:true) { old,tool in
+                            withAnimation(reduceMotion || old == tool ? nil : .snappy) {
+                                reader.scrollTo(tool,anchor:.center)
+                            }
+                        }
                     }
-                }.scrollIndicators(.hidden).contentMargins(.horizontal,8,for:.scrollContent)
-                    .padding(.vertical,4).glassEffect()
+                    toolChoice("更多","ellipsis.circle",width:cell) { panel = .pro }
+                }.padding(.horizontal,16)
             }.frame(height:PhoneControls.actions)
-        }.padding(.horizontal,12)
+        }
+    }
+
+    private func namedTool(_ item:Tool,width:CGFloat) -> some View {
+        let name = item == .mask ? "图层蒙版" : item == .adjust ? "图层调整" : item.rawValue
+        return toolChoice(name,item.symbol,width:width,selected:item == model.tool) {
+            choose(item)
+        }.id(item)
+    }
+
+    private func toolChoice(_ name:String,_ symbol:String,width:CGFloat,
+                            selected:Bool = false,action:@escaping () -> Void) -> some View {
+        Button(action:action) {
+            VStack(spacing:5) {
+                Image(systemName:symbol).font(.body.weight(.medium)).frame(height:22)
+                Text(name).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(selected ? studioTint : Color.primary.opacity(0.82))
+            .frame(width:width,height:PhoneControls.actions)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     var layerRail:some View {

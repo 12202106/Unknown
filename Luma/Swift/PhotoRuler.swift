@@ -68,20 +68,31 @@ struct PhotoRuler: View {
 extension Studio {
     var adjustmentDeck: some View {
         VStack(spacing:PhoneControls.spacing) {
-            HStack {
-                Button("调整工具",systemImage:"square.grid.2x2") { panel = .modules }
-                Button("自动调光",systemImage:"wand.and.stars") { autoLight() }
+            HStack(spacing:0) {
+                Button { panel = .modules } label: {
+                    HStack(spacing:5) {
+                        Text(section.rawValue).font(.subheadline.weight(.medium))
+                        Image(systemName:"chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
+                    }.frame(minWidth:50,minHeight:44)
+                }.accessibilityLabel("调整工具，"+section.rawValue)
+                Button { autoLight() } label: {
+                    Image(systemName:"wand.and.stars").frame(width:44,height:44)
+                }.disabled(!model.doc.active.editable).accessibilityLabel("自动调光")
                 Spacer(minLength:0)
-                valueButton(adjustment)
-                Spacer(minLength:0)
-                Button("直方图",systemImage:"chart.bar.xaxis") { mobileHistogram.toggle() }
-                    .foregroundStyle(mobileHistogram ? studioTint : .primary)
-                Button("展开参数",systemImage:"chevron.up") {
+                Button { mobileHistogram.toggle() } label: {
+                    Image(systemName:"chart.bar.xaxis").frame(width:44,height:44)
+                        .foregroundStyle(mobileHistogram ? studioTint : Color.primary)
+                }.accessibilityLabel("直方图").accessibilityValue(mobileHistogram ? "开启" : "关闭")
+                Button {
                     withAnimation(reduceMotion ? nil : .snappy) { expandedTools = true }
-                }
+                } label: {
+                    Image(systemName:"chevron.up").frame(width:44,height:44)
+                }.accessibilityLabel("展开参数")
             }
-            .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
-            .padding(.horizontal,16).frame(height:PhoneControls.heading)
+            .buttonStyle(.plain).font(.body.weight(.medium))
+            .padding(.leading,18).padding(.trailing,8)
+            .frame(height:PhoneControls.heading)
+            .overlay { valueButton(adjustment) }
             dialRow(PhotoDial.photo,active:adjustment)
             ruler(adjustment).frame(height:PhoneControls.actions)
         }
@@ -132,66 +143,99 @@ extension Studio {
 
     private func cropActions(compact:Bool) -> some View {
         HStack(spacing:6) {
-            if compact { aspectMenu.labelStyle(.iconOnly).buttonStyle(.glass) }
-            else { aspectMenu.buttonStyle(.glass) }
+            if compact { aspectMenu.labelStyle(.iconOnly).tint(.primary) }
+            else { aspectMenu.tint(.primary) }
             Spacer(minLength:0)
-            Button("重置裁剪框",systemImage:"arrow.counterclockwise") {
+            Button {
                 cropAspect = 0
                 pendingCrop = nil
                 model.fit()
+            } label: {
+                Image(systemName:"arrow.counterclockwise").frame(width:44,height:44).contentShape(Rectangle())
             }
-            .labelStyle(.iconOnly).buttonStyle(.glass)
+            .buttonStyle(.plain).accessibilityLabel("重置裁剪框")
             if compact {
                 Button("完成",systemImage:"checkmark") { commitCrop() }
                     .labelStyle(.iconOnly).buttonStyle(.glassProminent)
             } else {
-                Button("完成") { commitCrop() }.buttonStyle(.glassProminent)
+                Button("完成") { commitCrop() }.buttonStyle(.glassProminent).foregroundStyle(.black)
             }
         }.padding(.horizontal,compact ? 10 : 16)
     }
 
     private func dialRow(_ choices:[PhotoDial],active:PhotoDial) -> some View {
-        ScrollViewReader { reader in
-            ScrollView(.horizontal) {
-                HStack(spacing:12) {
-                    ForEach(choices,id:\.self) { item in
-                        let value = model.doc.active.grade[keyPath:item.key]
-                        let amount = min(1,abs(value)*item.steps/Double(item.ticks.upperBound))
-                        Button {
-                            if item == active {
-                                if value != 0 { setDial(item,to:0); editEnd() }
-                            } else if item.section == .optics {
-                                geometryDial = item
-                            } else {
-                                adjustment = item
-                                selectModule(item.section)
-                            }
-                        } label: {
-                            Image(systemName:item.symbol).font(.title3.weight(.medium))
-                                .rotationEffect(.degrees(item == .horizontal ? 90 : 0))
-                                .frame(width:48,height:48)
-                                .foregroundStyle(item == active ? studioTint : Color.primary)
-                                .overlay {
-                                    Circle().trim(from:0,to:amount)
-                                        .stroke(studioTint,style:StrokeStyle(lineWidth:2.5,lineCap:.round))
-                                        .rotationEffect(.degrees(-90))
-                                }
+        GeometryReader { proxy in
+            let width = max(0,proxy.size.width - 32)
+            let count = max(3,Int(width / 64))
+            let cell = min(76, floor(width / CGFloat(count)))
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    HStack(spacing:0) {
+                        ForEach(choices,id:\.self) { item in
+                            dialButton(item,active:active,width:cell)
                         }
-                        .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
-                        .id(item)
-                        .accessibilityLabel(item.rawValue)
-                        .accessibilityValue(item.display(value))
-                        .accessibilityAddTraits(item == active ? .isSelected : [])
                     }
-                }.padding(.vertical,5)
+                    .scrollTargetLayout()
+                }
+                .scrollIndicators(.hidden)
+                .scrollTargetBehavior(.viewAligned)
+                .padding(.horizontal,16)
+                .defaultScrollAnchor(.center,for:.alignment)
+                .onChange(of:active,initial:true) { old,item in
+                    withAnimation(old == item || reduceMotion ? nil : .snappy) {
+                        reader.scrollTo(item,anchor:.center)
+                    }
+                }
             }
-            .scrollIndicators(.hidden)
-            .contentMargins(.horizontal,18,for:.scrollContent)
-            .defaultScrollAnchor(.center,for:.alignment)
-            .onChange(of:active,initial:true) { old,item in
-                withAnimation(old == item || reduceMotion ? nil : .snappy) { reader.scrollTo(item,anchor:.center) }
+        }
+        .frame(height:PhoneControls.dials)
+        .sensoryFeedback(.selection,trigger:active)
+    }
+
+    private func dialButton(_ item: PhotoDial, active: PhotoDial, width: CGFloat) -> some View {
+        let value = model.doc.active.grade[keyPath:item.key]
+        let amount = min(1,abs(value)*item.steps/Double(item.ticks.upperBound))
+        let selected = item == active
+        return Button {
+            if selected {
+                if value != 0 { setDial(item,to:0); editEnd() }
+            } else if item.section == .optics {
+                geometryDial = item
+            } else {
+                adjustment = item
+                selectModule(item.section)
             }
-        }.frame(height:PhoneControls.dials)
+        } label: {
+            VStack(spacing:3) {
+                Image(systemName:item.symbol)
+                    .font(.title3.weight(.medium))
+                    .rotationEffect(.degrees(item == .horizontal ? 90 : 0))
+                    .frame(width:40,height:40)
+                    .background {
+                        if selected {
+                            Color.clear
+                                .glassEffect(.regular.interactive(),in:.circle)
+                                .glassEffectID("currentDial",in:glassIDs)
+                        }
+                    }
+                    .overlay {
+                        Circle().trim(from:0,to:amount)
+                            .stroke(studioTint,style:StrokeStyle(lineWidth:2,lineCap:.round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                Text(item.rawValue).font(.caption2.weight(.medium))
+                    .lineLimit(1).minimumScaleFactor(0.72)
+            }
+            .foregroundStyle(selected ? studioTint : Color.primary.opacity(0.78))
+            .frame(width:width,height:PhoneControls.dials)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(item)
+        .animation(reduceMotion ? nil : .snappy(duration:0.22),value:selected)
+        .accessibilityLabel(item.rawValue)
+        .accessibilityValue(item.display(value))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func valueButton(_ item:PhotoDial) -> some View {
@@ -200,11 +244,12 @@ extension Studio {
             numberString = item.number(value)
             enteringNumber = true
         } label: {
-            VStack(spacing:1) {
-                Text(item.rawValue).font(.caption.weight(.medium))
-                Text(item.display(value)).font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(value == 0 ? .primary : studioTint)
-            }.lineLimit(1).frame(minWidth:84,minHeight:44)
+            Text(item.display(value)).font(.headline.monospacedDigit())
+                .foregroundStyle(value == 0 ? .primary : studioTint)
+                .lineLimit(1).minimumScaleFactor(0.75).frame(width:88,height:44)
+                .contentShape(Rectangle())
+                .accessibilityLabel(item.rawValue+"，"+item.display(value))
+                .accessibilityHint("轻点输入数值")
         }
         .buttonStyle(.plain)
         .alert(item.rawValue,isPresented:$enteringNumber) {

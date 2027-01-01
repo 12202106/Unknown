@@ -34,7 +34,7 @@ while IFS=$'\t' read -r kind device name; do
     xcrun simctl install "$device" "$app"
     xcrun simctl status_bar "$device" override --time 09:41 --batteryState charged --batteryLevel 100
     if [[ $kind == iPhone ]]; then
-        scenes=(adjust curve filters crop tools layers switch-tabs landscape-curve)
+        scenes=(adjust curve filters film crop tools layers switch-tabs landscape-curve)
     else
         scenes=(landscape-curve landscape-color)
     fi
