@@ -70,13 +70,22 @@ extension Studio {
         let p = layer.normalized(canvasPoint)
         guard layer.editable, model.doc.frame.contains(canvasPoint),
               (0...1).contains(p.x), (0...1).contains(p.y) else { return }
-        guard let s = PhotoCache.shared.render(layer.ungraded,scale:0.5)?.sample(at:p) else {
+        var pickLayer = layer.ungraded
+        pickLayer.grade.opticalSettings = layer.grade.opticalSettings
+        if section == .local, let i = localIndex {
+            pickLayer = layer
+            pickLayer.masks = Array(layer.masks.prefix(i))
+        }
+        guard let s = PhotoCache.shared.render(pickLayer,scale:0.5)?.sample(at:p) else {
             model.notice = "请在摄影样片或照片图层的非透明区域取样"
             return
         }
         sampled = s
         eyedropper = false
-        if section == .mixer {
+        if section == .local,let i = localIndex,layer.masks[i].kind == .color {
+            model.checkpoint("颜色范围取样")
+            model.doc.active.masks[i].pickedRGB = UInt32(s.r<<16 | s.g<<8 | s.b)
+        } else if section == .mixer {
             if let channel = s.channel { currentBand = channel }
             else { model.notice = "这个区域接近灰色，请选择颜色更明显的位置" }
         } else if section == .color {

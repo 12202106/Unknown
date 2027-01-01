@@ -129,23 +129,7 @@ extension Layer {
 
         let bins = data.withUnsafeMutableBytes { (raw:UnsafeMutableRawBufferPointer) -> [[Int]] in
             let ptr = raw.bindMemory(to:UInt8.self).baseAddress!
-            layer.applyRepairs(ptr,w,h)
-            if layer.grade.enabled && layer.grade != Grade() {
-                layer.grade.table.withUnsafeBufferPointer { lut in
-                    #if os(iOS)
-                    LumaGrade(ptr,w*h,lut.baseAddress)
-                    #else
-                    for i in 0..<(w*h) {
-                        let n = 4*i
-                        ptr[n] = lut[Int(ptr[n])]
-                        ptr[n+1] = lut[256+Int(ptr[n+1])]
-                        ptr[n+2] = lut[512+Int(ptr[n+2])]
-                    }
-                    #endif
-                }
-                if let m = layer.grade.mixer, m != Mixer() { Developer(m).process(ptr,w,h) }
-            }
-            for correction in layer.masks { correction.apply(ptr,width:w,height:h) }
+            layer.developPixels(ptr,w,h)
             var hist = [Int](repeating:0,count:192)
             if !thumbnail {
                 let strideSize = max(1,Int(sqrt(Double(w*h)/12000)))
@@ -187,5 +171,50 @@ extension Layer {
             while entries.count>24 || entries.reduce(0,{$0+$1.cost})>32_000_000 { entries.removeLast() }
         }
         return proof
+    }
+}
+
+extension Layer {
+    func developPixels(_ ptr:UnsafeMutablePointer<UInt8>,_ w:Int,_ h:Int) {
+        if grade.enabled { grade.opticalSettings?.process(ptr,w,h) }
+        self.applyRepairs(ptr,w,h)
+        if self.grade.enabled && self.grade != Grade() {
+            grade.profileSettings?.process(ptr,w*h)
+            self.grade.table.withUnsafeBufferPointer { lut in
+                #if os(iOS)
+                LumaGrade(ptr,w*h,lut.baseAddress)
+                #else
+                for i in 0..<(w*h) {
+                    let n = 4*i
+                    ptr[n] = lut[Int(ptr[n])]
+                    ptr[n+1] = lut[256+Int(ptr[n+1])]
+                    ptr[n+2] = lut[512+Int(ptr[n+2])]
+                }
+                #endif
+            }
+            self.grade.detailSettings?.process(ptr,w,h)
+            if let m = self.grade.mixer, m != Mixer() { Developer(m).process(ptr,w,h) }
+        }
+        for correction in self.masks { correction.apply(ptr,width:w,height:h) }
+        if grade.enabled { grade.focusSettings?.process(ptr,w,h) }
+    }
+}
+
+extension Proof {
+    var lumaCounts:[Int] {
+        pixels.withUnsafeBytes { (raw:UnsafeRawBufferPointer)->[Int] in
+            let p = raw.bindMemory(to:UInt8.self)
+            var bins = [Int](repeating:0,count:256)
+            let step = max(1,Int(sqrt(Double(width*height)/32768)))
+            for y in stride(from:0,to:height,by:step) {
+                for x in stride(from:0,to:width,by:step) {
+                    let k = 4*(y*width+x), a = Int(p[k+3])
+                    if a==0 { continue }
+                    let l = 54*Int(p[k])+183*Int(p[k+1])+19*Int(p[k+2])
+                    bins[min(255,(l*255/a+128)/256)] += 1
+                }
+            }
+            return bins
+        }
     }
 }

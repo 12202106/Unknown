@@ -3,7 +3,9 @@ import Foundation
 
 enum DevelopSection: String, CaseIterable {
     case light = "光线", curve = "曲线", color = "颜色", mixer = "混色", wheels = "分级"
-    case local = "蒙版", heal = "修复", looks = "预设", effects = "效果"
+    case effects = "效果", detail = "细节", optics = "几何"
+    case local = "蒙版", heal = "修复", looks = "预设", versions = "版本", raw = "RAW"
+    case profile = "配置", calibration = "校准", focus = "虚化"
     var symbol:String {
         switch self {
         case .light: return "sun.max"
@@ -14,6 +16,13 @@ enum DevelopSection: String, CaseIterable {
         case .heal: return "bandage"
         case .local: return "circle.dashed"
         case .looks: return "square.on.square"
+        case .detail: return "triangle"
+        case .optics: return "perspective"
+        case .versions: return "clock.arrow.circlepath"
+        case .profile: return "swatchpalette"
+        case .calibration: return "slider.horizontal.3"
+        case .focus: return "scope"
+        case .raw: return "camera.aperture"
         case .effects: return "camera.filters"
         }
     }
@@ -26,6 +35,10 @@ extension Studio {
             guard model.doc.active.hasPhoto else { model.notice = "先选择一个照片图层"; return }
         }
         developing = toDevelop
+        if toDevelop {
+            rawTuning = model.doc.active.raw?.tuning ?? RawTuning()
+            if section == .raw && model.doc.active.raw == nil { section = .light }
+        }
         eyedropper = false
         sampled = nil
         clipWarning = false
@@ -87,6 +100,7 @@ extension Studio {
     func navigateHistory(_ redo:Bool) {
         model.undo(redo)
         maskIndex = 0
+        if section == .raw { rawTuning = model.doc.active.raw?.tuning ?? RawTuning() }
         if !model.doc.active.hasPhoto && developing { selectPhoto() }
         if !model.doc.active.hasPhoto { switchMode(false) }
     }
@@ -121,7 +135,7 @@ extension Studio {
                     sideMenus
                     Divider()
                     if tall { histogramPanel.padding(.horizontal,14).padding(.vertical,9); Divider() }
-                    ScrollView { modules(compact:false) }
+                    ScrollView { modules(compact:false) }.id(section)
                 }
                 .frame(width:min(326,size.width*0.36))
                 .background(rgb(0x1c1e22))
@@ -133,15 +147,18 @@ extension Studio {
             }
         } else {
             VStack(spacing:0) {
-                stage
-                ScrollView { modules(compact:true) }
-                    .frame(height:section == .curve ? min(259,size.height*0.4) : max(135,min(270,size.height*0.285)))
+                stage.overlay(alignment:.topTrailing) {
+                    if mobileHistogram { smallHistogram }
+                }
+                phoneStrip
+                ScrollView { modules(compact:true) }.id(section)
+                    .frame(height:expandedTools ? size.height*0.49 : section == .curve ? min(259,size.height*0.4) : max(135,min(270,size.height*0.285)))
                     .background(rgb(0x1b1d21))
                 Divider()
                 ScrollView(.horizontal,showsIndicators:false) {
                     HStack(spacing:0) {
                         ForEach(DevelopSection.allCases,id:\.self) { item in
-                            sectionButton(item,width:max(43,size.width/9))
+                            sectionButton(item,width:max(53,size.width/7.5))
                         }
                     }
                 }.frame(height:66).background(rgb(0x131519))
@@ -150,12 +167,7 @@ extension Studio {
     }
 
     func sectionButton(_ item:DevelopSection,width:CGFloat) -> some View {
-        Button {
-            eyedropper = false
-            sampled = nil
-            section = item
-            if item == .local || item == .heal { compare = false; model.fit() }
-        } label: {
+        Button { selectModule(item) } label: {
             VStack(spacing:5) {
                 Glyph(name:item.symbol).font(.system(size:20)).frame(height:24)
                 Text(item.rawValue).font(.system(size:11,weight:.medium))
@@ -188,13 +200,14 @@ extension Studio {
                 Text(section.rawValue).font(.system(size:16,weight:.semibold))
                 Spacer()
                 if section == .light {
+                    if !compact { Button("自动") { autoLight() }.foregroundStyle(violet) }
                     Button(clipWarning ? "关闭警告" : "剪切警告") { clipWarning.toggle(); compare = false }
                         .foregroundStyle(clipWarning ? violet : .white.opacity(0.78))
-                    Button { section = .curve } label: {
+                    Button { selectModule(.curve) } label: {
                         HStack(spacing:4) { Glyph(name:"chart.xyaxis.line"); Text("曲线") }
                     }
                 }
-                if section != .local && section != .heal && section != .looks {
+                if ![DevelopSection.local,.heal,.looks,.versions,.raw].contains(section) {
                     Button("重置") { resetSection() }.foregroundStyle(.white.opacity(0.7))
                 }
             }.font(.system(size:13,weight:.medium)).frame(height:30)
@@ -210,12 +223,19 @@ extension Studio {
                 case .heal: healTools
                 case .looks: presetTools
                 case .effects: effectTools
+                case .detail: detailTools
+                case .optics: opticsTools
+                case .versions: versionTools
+                case .profile: profileTools
+                case .calibration: calibrationTools
+                case .focus: focusTools
+                case .raw: rawTools
                 }
             }.disabled(!model.doc.active.editable)
             if !model.doc.active.editable {
                 Text("请先在图层面板显示并解锁照片").font(.caption).foregroundStyle(.orange)
             }
-            if compact && section == .light { histogramPanel }
+            if !compact && section != .light { Divider() }
             if !compact && section == .light {
                 Divider()
                 curveEditor(compact:false)
@@ -236,7 +256,19 @@ extension Studio {
         case .curve: grade.curves = Grade().curves
         case .mixer: grade.mix.bands = Mixer().bands
         case .wheels: grade.mix.wheels = Mixer().wheels
-        case .effects: grade.mix.grain = 0; grade.mix.vignette = 0; grade.mix.fade = 0
+        case .profile: grade.rendering.profile = .standard; grade.rendering.amount = 1
+        case .calibration: grade.rendering.primaries = ColorRendering().primaries; grade.rendering.shadowTint = 0
+        case .focus: grade.focusSettings = nil
+        case .detail:
+            var detail = DetailSettings()
+            detail.texture = grade.detail.texture
+            detail.clarity = grade.detail.clarity
+            detail.dehaze = grade.detail.dehaze
+            grade.detail = detail
+        case .optics: grade.opticalSettings = nil
+        case .effects:
+            grade.detail.texture = 0; grade.detail.clarity = 0; grade.detail.dehaze = 0
+            grade.mix.grain = 0; grade.mix.vignette = 0; grade.mix.fade = 0
         default: break
         }
         model.doc.active.grade = grade
@@ -284,6 +316,10 @@ extension Studio {
 
     var effectTools:some View {
         VStack(spacing:7) {
+            level("纹理",\.detail.texture)
+            level("清晰度",\.detail.clarity)
+            level("去雾",\.detail.dehaze)
+            Divider()
             level("暗角",\.mix.vignette)
             level("褪色",\.mix.fade,range:0...1)
             level("颗粒",\.mix.grain,range:0...1)
@@ -300,13 +336,14 @@ struct FineSlider:View {
     var colors:[Color] = []
     let changed:(Double)->Void
     let ended:()->Void
+    var formatter: ((Double)->String)? = nil
 
     var body:some View {
         VStack(spacing:0) {
             HStack {
                 Text(label)
                 Spacer()
-                Text(range.upperBound == 4 ? String(format:"%+.2f",value) : "\(Int((value*100).rounded()))")
+                Text(formatter?(value) ?? (range.upperBound == 4 ? String(format:"%+.2f",value) : "\(Int((value*100).rounded()))"))
                     .monospacedDigit().foregroundStyle(value == 0 ? .white.opacity(0.75) : violet)
             }.font(.system(size:13,weight:.medium))
             GeometryReader { g in

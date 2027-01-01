@@ -13,6 +13,8 @@ extension Studio {
         var c = Correction(kind:kind)
         if kind == .linear { c.start = CGPoint(x:0.5,y:0.16); c.end = CGPoint(x:0.5,y:0.66) }
         if kind == .brush { c.exposure = 0.7 }
+        eyedropper = kind == .color
+        if kind == .color { c.spread = 0.14; clipWarning = false }
         model.doc.active.masks.append(c)
         maskIndex = model.doc.active.masks.count-1
         showOverlay = true
@@ -23,7 +25,7 @@ extension Studio {
     func movePin(start:CGPoint,current:CGPoint) {
         guard let i = localIndex, model.doc.active.masks[i].visible else { return }
         var c = model.doc.active.masks[i]
-        guard c.kind != .range else { return }
+        guard c.kind != .range && c.kind != .color else { return }
         let p = model.doc.active.normalized(current)
         guard p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 else { return }
         if !maskDrag {
@@ -79,7 +81,7 @@ extension Studio {
                 ScrollView(.horizontal,showsIndicators:false) {
                     HStack {
                         ForEach(Array(model.doc.active.masks.enumerated()),id:\.offset) { n,mask in
-                            Button("\(n+1)  \(mask.kind.rawValue)") { maskIndex = n }
+                            Button("\(n+1)  \(mask.kind.rawValue)") { maskIndex = n; eyedropper = false }
                                 .foregroundStyle(n == i ? violet : .white).font(.subheadline)
                                 .padding(6).background(n == i ? violet.opacity(0.12) : Color.clear,in:Capsule())
                         }
@@ -100,12 +102,23 @@ extension Studio {
                         model.checkpoint("移除局部调整")
                         model.doc.active.masks.remove(at:i)
                         maskIndex = max(0,i-1)
+                        eyedropper = false
                     }
                 }.font(.caption)
                 if c.kind == .brush {
                     Button(subtract ? "当前减去 · 切换为添加" : "当前添加 · 切换为减去") { subtract.toggle() }.font(.caption)
                     FineSlider(label:"笔刷半径 %",value:brushRadius,range:0.01...0.22,
                                changed:{ brushRadius = $0 },ended:{})
+                } else if c.kind == .color {
+                    HStack {
+                        if let hex = c.pickedRGB {
+                            Circle().fill(rgb(hex)).frame(width:23,height:23).overlay(Circle().stroke(.white))
+                        }
+                        Button(eyedropper ? "请在照片上点取颜色" : "重新选择颜色") {
+                            compare = false; eyedropper = true
+                        }
+                    }.font(.subheadline)
+                    correctionSlider("颜色范围",\.spread,i,range:0.01...1)
                 } else if c.kind == .range {
                     correctionSlider("亮度中心",\.center,i,range:0...1)
                     correctionSlider("选取宽度",\.spread,i,range:0.01...1)
@@ -139,6 +152,10 @@ extension Studio {
                     .overlay(Circle().stroke(.white,lineWidth:1.5))
                 Text("‹  ›").bold()
             }.offset(x:edge-size.width/2)
+        } else if developing && section == .focus && focusGuide {
+            FocusGuide(layer:model.doc.active,scale:scale)
+        } else if developing && section == .optics && showGrid {
+            AlignmentGrid()
         } else if developing,section == .heal,let anchor = sampleAnchor {
             RepairGuide(layer:model.doc.active,scale:scale,anchor:anchor,radius:healingRadius,stamping:stamping)
         } else if developing,section == .local, showOverlay,let i = localIndex {
@@ -163,7 +180,7 @@ struct MaskGuide:View {
                 return CGPoint(x:q.x*scale,y:q.y*scale)
             }
             let start = viewPoint(correction.start), end = viewPoint(correction.end)
-            if correction.kind == .range { return }
+            if correction.kind == .range || correction.kind == .color { return }
             if correction.kind == .brush {
                 if let dab = correction.dabs.last {
                     let p = viewPoint(dab.point)

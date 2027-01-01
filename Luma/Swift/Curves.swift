@@ -5,6 +5,7 @@ private let inks = [Color.white,rgb(0xff646f),rgb(0x57e5a4),rgb(0x569dff)]
 
 struct Histogram: View {
     let bins: [[Int]]
+    var height:CGFloat = 65
     var body: some View {
         Canvas { ctx,size in
             let most = max(1,bins.map { $0.max() ?? 0 }.max() ?? 0)
@@ -23,7 +24,7 @@ struct Histogram: View {
                 ctx.fill(path,with:.color(inks[c+1].opacity(0.43)))
                 ctx.stroke(path,with:.color(inks[c+1].opacity(0.82)),lineWidth:0.8)
             }
-        }.frame(height:65).background(.black.opacity(0.33),in:RoundedRectangle(cornerRadius:8))
+        }.frame(height:height).background(.black.opacity(0.33),in:RoundedRectangle(cornerRadius:8))
     }
 }
 

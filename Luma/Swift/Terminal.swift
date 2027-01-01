@@ -83,7 +83,7 @@ extension Studio {
                 if engine == 0 {
                     Button("保存参数") { saveRecipe() }.buttonStyle(.glass)
                 }
-                Button("批处理") { batchPhotos = []; showBatch = true }.buttonStyle(.glass)
+                Button("批处理") { syncing = false; batchPhotos = []; showBatch = true }.buttonStyle(.glass)
                 Button("运行") { runPipeline() }.buttonStyle(.glassProminent)
             }
             #else

@@ -15,7 +15,7 @@ struct Luma: App {
     }
 }
 
-enum Panel { case file, layers, color, text, effects, size, pro, terminal, tune, history, transform, rename }
+enum Panel { case modules, output, file, layers, color, text, effects, size, pro, terminal, tune, history, transform, rename }
 
 struct Studio: View {
     #if !os(iOS)
@@ -23,6 +23,16 @@ struct Studio: View {
     #endif
     @State var model = Editor()
     @State var developing = true
+    @State var expandedTools = false
+    @State var mobileHistogram = false
+    @State var primary = 0
+    @State var focusGuide = true
+    @State var showGrid = true
+    @State var versionName = ""
+    @State var rawTuning = RawTuning()
+    @State var outputSettings = OutputSettings()
+    @State var syncing = false
+    @State var openingRaw = false
     @State var section = DevelopSection.light
     @State var currentBand = 1
     @State var wheel = 0
@@ -111,7 +121,10 @@ struct Studio: View {
                 if let item { loadPhoto(item) }
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.data]) { result in
-                openFile(result)
+                if openingRaw {
+                    openingRaw = false
+                    if case .success(let file) = result { developRaw(file) }
+                } else { openFile(result) }
             }
             .fileExporter(isPresented: $exporting, document: output,
                           contentType: exportType, defaultFilename: model.doc.name) { result in
@@ -232,6 +245,8 @@ struct Studio: View {
     var exportControl: some View {
                 #if os(iOS)
                 Menu {
+                    Button("导出设置 · WebP / P3") { syncing = false; panel = .output }
+                    Button("批量同步调色") { syncing = true; panel = .output }
                     Button("导出 PNG") { export(.png) }
                     Button("导出 JPEG") { export(.jpeg) }
                     Button("保存分层工程") { export(.json) }
@@ -241,7 +256,7 @@ struct Studio: View {
                 }.glassEffect(.regular.tint(violet.opacity(0.7)).interactive(), in: Circle())
                 .accessibilityLabel("导出")
                 #else
-                icon("square.and.arrow.up","导出") { model.notice = "图片和工程导出需要 iOS 文件选择器。" }
+                icon("square.and.arrow.up","导出") { syncing = false; panel = .output }
                     .glassEffect(.regular.tint(violet.opacity(0.7)).interactive(), in: Circle())
                 #endif
     }
@@ -318,6 +333,7 @@ struct Studio: View {
                     return
                 }
                 if developing && eyedropper { return }
+                if developing && section == .focus { placeFocus(p); return }
                 if developing && section == .heal {
                     if model.doc.active.editable { paintRepair(p) }
                     return
@@ -352,6 +368,7 @@ struct Studio: View {
             .onEnded { value in
                 defer { translation = .zero; draft = nil; dragBox = nil }
                 if developing && compare { return }
+                if developing && section == .focus { if sliderActive { editEnd() }; return }
                 if developing && eyedropper && pinch == 1 {
                     readColor(point(value.location,origin,scale))
                     return

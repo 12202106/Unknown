@@ -6,7 +6,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 struct OutputFile: FileDocument {
-    static var readableContentTypes: [UTType] { [.png, .jpeg, .json] }
+    static var readableContentTypes: [UTType] { [.png, .jpeg, .json, FormatChoice.webp.type] }
     let data: Data
     init(_ data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws {
@@ -37,20 +37,28 @@ actor Storage {
     func save(_ doc: Project) throws {
         try Task.checkCancellation()
         try FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(doc).write(to: Self.url, options: .atomic)
+        let file = try JSONEncoder().encode(doc)
+        guard file.count<=230_000_000 else { throw StudioError.invalid }
+        try file.write(to: Self.url, options: .atomic)
     }
 
     static func load(_ url: URL) throws -> Project {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let length = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              length <= 180_000_000 else { throw StudioError.invalid }
+              length <= 230_000_000 else { throw StudioError.invalid }
         let doc = try JSONDecoder().decode(Project.self,from:Data(contentsOf:url))
         let s = doc.size
         guard s.width >= 1, s.height >= 1, max(s.width,s.height) <= 8192, s.width*s.height <= 12_000_000,
               doc.layers.count <= 32, doc.layers.indices.contains(doc.index),
               Set(doc.layers.map(\.id)).count == doc.layers.count else { throw StudioError.invalid }
         for layer in doc.layers {
+            if let asset = layer.raw {
+                guard layer.kind == .photo, asset.tuning.valid, asset.original.count<=96000000,
+                      asset.description.count<=512 else { throw StudioError.invalid }
+            }
+            guard layer.snapshots.count<=10, layer.snapshots.allSatisfy(\.valid),
+                  Set(layer.snapshots.map(\.id)).count == layer.snapshots.count else { throw StudioError.invalid }
             let r = layer.bounds
             guard (0...160).contains(layer.maskFeather ?? 0), layer.repairs.count <= 64, layer.repairs.allSatisfy(\.valid), layer.masks.count <= 8, layer.masks.allSatisfy(\.valid), layer.grade.valid, r.width > 0, r.height > 0, max(r.width,r.height) <= 20000,
                   abs(r.midX) < 1e7, abs(r.midY) < 1e7,
@@ -159,6 +167,10 @@ extension Studio {
         let data: Data?
         if type == .json {
             data = try? JSONEncoder().encode(model.doc)
+            if let data, data.count>230_000_000 {
+                model.notice = "工程超过 230 MB，请先减少图层或导出合成照片"
+                return
+            }
         } else {
             let content = Artboard(project:model.doc,scale:1)
                 .background(type == .jpeg ? Color.white : Color.clear)

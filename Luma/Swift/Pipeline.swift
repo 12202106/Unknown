@@ -130,6 +130,9 @@ extension Studio {
     func runBatch(_ folder: URL) {
         let items = batchPhotos
         let pipeline = Pipeline(engine:engine,recipe:recipe,cimgMode:effectIndex,amount:strength,factor:factor)
+        let settings = outputSettings
+        let syncGrade:Grade? = syncing ? model.doc.active.grade : nil
+        let ext = syncGrade == nil ? "png" : settings.format.rawValue.lowercased()
         let prefix = "Luma-" + String(UUID().uuidString.prefix(8))
         busy = true
         Task { @MainActor in
@@ -144,14 +147,20 @@ extension Studio {
             var lastError = ""
             for (index,item) in items.enumerated() {
                 batchStatus = "\(index+1) / \(items.count)"
-                let file = folder.appendingPathComponent("\(prefix)-\(index+1).png")
+                let file = folder.appendingPathComponent("\(prefix)-\(index+1).\(ext)")
                 do {
                     guard let data = try await item.loadTransferable(type:Data.self) else { throw StudioError.invalid }
                     try await Task.detached(priority:.userInitiated) {
                         try autoreleasepool {
                             let layer = try Storage.photo(data)
-                            guard let png = layer.photo, let input = UIImage(data:png)?.cgImage,
-                                  let output = try pipeline.execute(input).photo else { throw StudioError.failed }
+                            guard let png = layer.photo, let input = UIImage(data:png)?.cgImage else { throw StudioError.failed }
+                            let output:Data
+                            if let grade = syncGrade {
+                                output = try NativePhoto.encode(input,options:settings,grade:grade)
+                            } else {
+                                guard let processed = try pipeline.execute(input).photo else { throw StudioError.failed }
+                                output = processed
+                            }
                             try output.write(to:file,options:.withoutOverwriting)
                         }
                     }.value
@@ -160,9 +169,10 @@ extension Studio {
                     lastError = error.localizedDescription
                 }
             }
-            if engine == 0 && failures.count < items.count { saveRecipe() }
-            let summary = "已保存 \(items.count-failures.count) / \(items.count) 张 PNG · \(prefix)"
+            if syncGrade == nil && engine == 0 && failures.count < items.count { saveRecipe() }
+            let summary = "已保存 \(items.count-failures.count) / \(items.count) 张 \(ext.uppercased()) · \(prefix)"
             transcript = failures.isEmpty ? summary : "\(summary)\n失败序号 \(failures) · \(lastError)"
+            if syncGrade != nil { model.notice = transcript; syncing = false }
         }
     }
 }

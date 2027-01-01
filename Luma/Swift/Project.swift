@@ -94,6 +94,8 @@ struct Layer: Identifiable, Codable {
     var maskFeather: CGFloat?
     var tone = Tone()
     var grade = Grade()
+    var raw: RawAsset?
+    var versions: [PhotoVersion]?
     var corrections: [Correction]?
     var retouch: [RepairStroke]?
     var alias: String?

@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 enum MaskKind: String, Codable, CaseIterable {
-    case radial = "径向", linear = "线性", brush = "画笔", range = "亮度"
+    case radial = "径向", linear = "线性", brush = "画笔", range = "亮度", color = "颜色"
 }
 
 struct Dab: Codable, Equatable {
@@ -23,6 +23,7 @@ struct Correction: Identifiable, Codable, Equatable {
     var exposure = 0.35
     var saturation = 0.0
     var temperature = 0.0
+    var pickedRGB: UInt32?
     var visible = true
     var invert = false
     var valid:Bool {
@@ -39,6 +40,11 @@ struct Correction: Identifiable, Codable, Equatable {
         let u = Double(end.x-start.x), v = Double(end.y-start.y)
         let len = max(0.000001,u*u+v*v)
         let ix = 1/max(0.003,abs(u)), iy = 1/max(0.003,abs(v))
+        if kind == .color && pickedRGB == nil { return }
+        let rgb = pickedRGB ?? 0
+        let sampleR = Double((rgb>>16)&255)/255
+        let sampleG = Double((rgb>>8)&255)/255
+        let sampleB = Double(rgb&255)/255
         let gain = pow(2,exposure)-1
         let falloff = max(0.01,feather)
         // Accumulate soft brush dabs only within their bounding boxes.
@@ -76,6 +82,10 @@ struct Correction: Identifiable, Codable, Equatable {
                 case .radial: t = (1-sqrt(a*a*ix*ix+b*b*iy*iy))/falloff
                 case .linear: t = 0.5+(0.5-(a*u+b*v)/len)/falloff
                 case .brush: t = Double(paint[k])
+                case .color:
+                    let dr = r/alpha-sampleR, dg = g/alpha-sampleG, db = blue/alpha-sampleB
+                    let distance = sqrt(0.30*dr*dr+0.55*dg*dg+0.15*db*db)
+                    t = (1-distance/max(0.005,spread))/falloff
                 case .range: t = (1-abs(luma/alpha-center)/max(0.01,spread))/falloff
                 }
                 t = min(1,max(0,t))

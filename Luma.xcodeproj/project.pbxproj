@@ -42,12 +42,12 @@
     isa = PBXShellScriptBuildPhase;
     buildActionMask = 2147483647;
     files = ();
-    inputPaths = ("$(SRCROOT)/scripts/magick.sh",);
-    name = "Build ImageMagick";
-    outputPaths = ("$(SRCROOT)/.build/$(PLATFORM_NAME)/libLumaMagick.a",);
+    inputPaths = ("$(SRCROOT)/scripts/magick.sh","$(SRCROOT)/scripts/photo-engines.sh","$(SRCROOT)/scripts/Photo.mk","$(SRCROOT)/Native/PhotoEngines.cpp","$(SRCROOT)/Luma/Imaging/LumaMagick.h","$(SRCROOT)/Vendor/LibRaw-0.22.1.tar.gz","$(SRCROOT)/Vendor/lcms2.18.tar.gz","$(SRCROOT)/Vendor/libwebp-1.6.0.tar.gz",);
+    name = "Build offline photo engines";
+    outputPaths = ("$(SRCROOT)/.build/$(PLATFORM_NAME)/libLumaMagick.a","$(SRCROOT)/.build/$(PLATFORM_NAME)/libLumaPhoto.a",);
     runOnlyForDeploymentPostprocessing = 0;
     shellPath = /bin/bash;
-    shellScript = "set -eu\n\"$SRCROOT/scripts/magick.sh\" \"$PLATFORM_NAME\"\n";
+    shellScript = "set -eu\n\"$SRCROOT/scripts/photo-engines.sh\" \"$PLATFORM_NAME\"\n\"$SRCROOT/scripts/magick.sh\" \"$PLATFORM_NAME\"\n";
  };
  AA0000000000000000000008 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
  AA0000000000000000000009 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };

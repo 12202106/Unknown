@@ -22,7 +22,7 @@ extension Studio {
     var sideMenus: some View {
         HStack(spacing:0) {
             Button("文件") { panel = .file }.frame(maxWidth:.infinity)
-            Button("工具") { panel = .pro }.frame(maxWidth:.infinity)
+            Button("工具") { panel = developing ? .modules : .pro }.frame(maxWidth:.infinity)
             Button("滤镜") { choose(.adjust) }.frame(maxWidth:.infinity)
             Button("命令") { openConsole() }.frame(maxWidth:.infinity)
             Button("隐藏") { hidePanels = true }.frame(maxWidth:.infinity)

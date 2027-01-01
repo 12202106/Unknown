@@ -52,7 +52,13 @@ struct Grade: Codable, Equatable {
     var tint = 0.0
     var enabled = true
     var mixer: Mixer?
+    var detailSettings: DetailSettings?
+    var opticalSettings: Optics?
+    var profileSettings: ColorRendering?
+    var focusSettings: FocusBlur?
     var valid: Bool {
+        (profileSettings?.valid ?? true) && (focusSettings?.valid ?? true) &&
+        (detailSettings?.valid ?? true) && (opticalSettings?.valid ?? true) &&
         (mixer?.valid ?? true) && curves.count == 4 && curves.allSatisfy { $0.valid } && abs(exposure) <= 4 &&
         [highlights,shadows,whites,blacks,warmth,tint].allSatisfy { abs($0) <= 1 }
     }

@@ -73,6 +73,82 @@ struct ColorChecks: App {
         check("undo",editor.doc.active.repairs.isEmpty)
         editor.undo(true)
         check("redo",editor.doc.active.repairs == layer.repairs)
+        var detail = DetailSettings()
+        detail.sharpen = 0.8
+        let edge:[UInt8] = [80,80,80,255, 128,128,128,255, 80,80,80,255]
+        let sharper = rgba(edge) { detail.process($0,3,1) }
+        check("sharp",sharper[4]>128 && sharper[7]==255)
+        detail.sharpen = 0
+        detail.noise = 1
+        check("luma noise",rgba(edge) { detail.process($0,3,1) }[4]<128)
+        detail.noise = 0
+        detail.chroma = 0.85
+        let speck:[UInt8] = [80,80,80,255, 120,71,50,255, 80,80,80,255]
+        check("chroma",rgba(speck) { detail.process($0,3,1) }[4]<120)
+        detail.clarity = 0.4
+        detail.texture = -0.4
+        check("uniform",rgba(gray) { detail.process($0,3,1) } == gray)
+        detail.dehaze = 0.5
+        check("haze",rgba(gray) { detail.process($0,3,1) }[4]<40)
+        var lens = Optics()
+        let plane = Array(repeating:edge,count:3).flatMap { $0 }
+        check("optical identity",rgba(plane) { lens.process($0,3,3) } == plane)
+        lens.angle = 0.5
+        lens.horizontal = 0.25
+        let corrected = rgba(plane) { lens.process($0,3,3) }
+        check("constrain",stride(from:3,to:36,by:4).allSatisfy { corrected[$0]==255 } && corrected != plane)
+        lens.constrain = false
+        check("free geometry",rgba(plane) { lens.process($0,3,3) }.contains(0))
+        var hist = [Int](repeating:0,count:256)
+        hist[50] = 100
+        var tone = Grade()
+        tone.autoLight(hist)
+        check("auto bright",tone.exposure>0 && tone.valid)
+        hist[50]=0; hist[241]=100
+        tone.autoLight(hist)
+        check("auto dark",tone.exposure<0 && tone.valid)
+        var key = Correction(kind:.color)
+        key.exposure = -1
+        key.pickedRGB = 0xff0000
+        let isolated = rgba(colors) { key.apply($0,width:3,height:1) }
+        check("colour range",isolated[0]==128 && isolated[6]==125 && isolated[7]==125)
+        key.invert = true
+        let inverse = rgba(colors) { key.apply($0,width:3,height:1) }
+        check("colour inverse",inverse[0]==255 && inverse[6]<125)
+        layer.grade.detail = detail
+        layer.masks = [key]
+        layer.saveVersion("A")
+        layer.masks = []
+        layer.grade = Grade()
+        layer.restoreVersion(layer.snapshots[0])
+        check("version",layer.grade.detail==detail && layer.masks==[key])
+        for i in 0...10 { layer.saveVersion(String(i)) }
+        check("version bounds",layer.snapshots.count==10 && layer.snapshots[0].name=="1")
+        if let blob = try? JSONEncoder().encode(layer), let saved = try? JSONDecoder().decode(Layer.self,from:blob) {
+            check("round trip",saved.grade==layer.grade && saved.snapshots.count==10 && saved.snapshots.allSatisfy(\.valid))
+        } else { check("round trip",false) }
+        var base = ColorRendering()
+        base.primaries[0].shift = 0.8
+        check("neutral axis",rgba(gray) { base.process($0,3) } == gray)
+        check("primary shift",rgba(colors) { base.process($0,3) }[1]>0)
+        base.profile = .mono
+        let mono = rgba(colors) { base.process($0,3) }
+        check("profile",mono[0]==mono[1] && mono[1]==mono[2] && mono[7]==125)
+        var blur = FocusBlur()
+        blur.amount = 1
+        blur.size = 0.05
+        blur.feather = 0.1
+        let blurred = rgba(plane) { blur.process($0,3,3) }
+        check("radial blur",blurred[16]==plane[16] && blurred[0]>plane[0] && blurred[3]==255)
+        blur.linear = true
+        let lineBlur = rgba(plane) { blur.process($0,3,3) }
+        check("tilt shift",lineBlur[12]==plane[12] && lineBlur[0] != plane[0])
+        check("uniform blur",rgba(gray) { blur.process($0,3,1) } == gray)
+        var autoWhite = Grade()
+        hist[241] = 2; hist[73] = 97; hist[25] = 1
+        autoWhite.autoLight(hist)
+        check("highlight headroom",autoWhite.map(240,0)<255)
+        check("median lift",autoWhite.map(73,0)>73)
         return "Passed \(passed) | Failed \(failed.count)  "+failed.joined(separator:", ")
     }
 }

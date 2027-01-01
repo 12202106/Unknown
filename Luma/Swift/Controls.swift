@@ -131,7 +131,7 @@ extension Studio {
         ZStack(alignment:size.width > size.height ? .trailing : .bottom) {
             Color.black.opacity(0.42).ignoresSafeArea().onTapGesture { panel = nil }
             Group {
-                if size.height < 590 && current != .layers && current != .history {
+                if size.height < 640 && current != .layers && current != .history {
                     ScrollView { contents(current,size:size) }.frame(height:size.height-24)
                 } else { contents(current,size:size) }
             }
@@ -144,6 +144,8 @@ extension Studio {
 
     @ViewBuilder func contents(_ current:Panel,size:CGSize) -> some View {
                 switch current {
+                case .modules: modulePicker
+                case .output: outputPanel
                 case .layers: layerPanel.frame(height:min(470,size.height-20))
                 case .rename: renamePanel
                 case .file: filePanel
@@ -185,9 +187,10 @@ extension Studio {
             line(hidePanels ? "显示操作面板" : "专注画布","viewfinder") { hidePanels.toggle(); panel = nil }
             line("新建画布","plus.square") { panel = .size }
             #if os(iOS)
+            line("打开 RAW 文件","camera.aperture") { requestRaw() }
             line("打开照片","photo") { importingLayer = false; panel = nil; showPhotos = true }
             line("置入照片为图层","photo.badge.plus") { importingLayer = true; panel = nil; showPhotos = true }
-            line("打开分层工程","folder") { panel = nil; showFiles = true }
+            line("打开分层工程","folder") { panel = nil; openingRaw = false; showFiles = true }
             #endif
             line("打开摄影样片","mountain.2") { model.replace(.summit()); panel = nil; switchMode(true) }
             line("打开示例海报","mountain.2") { model.replace(.alpine()); panel = nil; switchMode(false) }
