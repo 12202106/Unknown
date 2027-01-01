@@ -18,7 +18,7 @@
     targets = (AA0000000000000000000005,);
  };
  AA0000000000000000000002 = {
-    isa = PBXGroup; children = (AA0000000000000000000024,AA0000000000000000000004,AA0000000000000000000003,); sourceTree = "<group>";
+    isa = PBXGroup; children = (AA0000000000000000000025,AA0000000000000000000024,AA0000000000000000000004,AA0000000000000000000003,); sourceTree = "<group>";
  };
  AA0000000000000000000003 = {
     isa = PBXGroup; children = (AA0000000000000000000006,); name = Products; sourceTree = "<group>";
@@ -51,7 +51,9 @@
  };
  AA0000000000000000000008 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
  AA0000000000000000000009 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
- AA000000000000000000000A = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+ AA0000000000000000000025 = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+ AA0000000000000000000026 = {isa = PBXBuildFile; fileRef = AA0000000000000000000025; };
+ AA000000000000000000000A = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000026,); runOnlyForDeploymentPostprocessing = 0; };
  AA0000000000000000000010 = {
     isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000020, AA0000000000000000000021,);
     defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;

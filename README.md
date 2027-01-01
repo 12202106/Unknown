@@ -2,6 +2,10 @@
 
 面向 iOS / iPadOS 26.5 的 SwiftUI 分层图像编辑器。应用用 SwiftUI、ImageRenderer 和 Core Graphics 组合图层，原生 C / C++ 处理 RGBA 像素。没有 WebView、远程处理服务或运行时下载。来自 iCloud 的文件可能需要系统先下载。
 
+## 许可
+
+Luma 自有代码和文档采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。采用[上游存档的 1.0 版](https://github.com/the-shop/mitnc/tree/v1.0)，不自动升级版本。第三方组件保留各自的许可，详见 [Vendor/README.md](Vendor/README.md)。
+
 ## 手机和横屏工作区
 
 - 手机竖屏点照片下的「全部」，可直接进入 16 组工具。也可以横滑底部工具栏。上箭头展开参数区，柱形图按钮开关叠加在照片上的 RGB 直方图。横屏在右侧「工具」里打开同一组入口。
@@ -89,7 +93,7 @@ Tests/ColorChecks.swift 是独立的 SwiftUI 像素测试入口。将该文件�
 xcodebuild -project Luma.xcodeproj -target Luma -configuration Release -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
 ~~~
 
-真机安装需选择签名团队和可用的 Bundle ID。仓库内的 .github/workflows/ios.yml 可在自己的 GitHub 仓库使用 macOS runner 构建，要求镜像提供 Xcode 26.5。工作流不含证书，不会发布应用。本次仅在 Linux 上验证 SwiftUI 子集和 C/C++ 库，没有在 Xcode 编译、签名或真机测试。
+真机安装需选择签名团队和可用的 Bundle ID。仓库内的 .github/workflows/ios.yml 可在自己的 GitHub 仓库使用 macOS runner 构建，要求镜像提供 Xcode 26.5。工作流不含证书，不会发布应用。已在 GitHub Actions 上用 Xcode 26.5 编译模拟器和 iOS 真机目标。运行结果仍需在设备上验证。
 
 Linux 交互预览从 Luma/Swift 编译为 WebAssembly，只演示 SwiftUI 子集。预览使用内嵌的低分辨率摄影样片和手绘图标替代不可访问的资产及部分 SF Symbols。摄影样片由图像生成工具制作，运行 scripts/preview-asset.sh 可用 ImageMagick 从资产重建预览数据。旧版旅行海报在预览中使用矢量山景，仅支持部分颜色参数。系统菜单、照片与文件访问、自动保存、原生图像引擎、部分调色和系统玻璃材质需要 iOS。预览在松开滑杆或控制点时更新照片效果，刷新会丢失编辑。
 
