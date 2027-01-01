@@ -18,6 +18,7 @@ enum WorkspaceTab: String, CaseIterable {
 // that area once, outside the pages UIKit switches between.
 private struct PhoneTabs<Background: View, Editor: View>: View {
     @Binding var selection: WorkspaceTab
+    let viewport: CGSize
     let background: Background
     @ViewBuilder let editor: (CGSize) -> Editor
     @State private var contentSize = CGSize.zero
@@ -29,7 +30,11 @@ private struct PhoneTabs<Background: View, Editor: View>: View {
                     Color.clear
                         .background { background }
                         .onGeometryChange(for:CGSize.self) { $0.size } action: { size in
-                            guard size.width > 0, size.height > 0, size != contentSize else { return }
+                            // A newly mounted tab first reports the entire screen,
+                            // before UIKit applies navigation and tab bar insets.
+                            // Only accept measurements inside the navigation viewport.
+                            guard size.width > 0, size.height > 0, size != contentSize,
+                                  size.width <= viewport.width, size.height <= viewport.height else { return }
                             contentSize = size
                         }
                 }
@@ -143,7 +148,7 @@ extension Studio {
                     .frame(width:proxy.size.width,height:proxy.size.height)
                 } else {
                     PhoneTabs(selection:Binding(get:{ currentTab },set:changeTab),
-                              background:backdrop) { size in
+                              viewport:proxy.size,background:backdrop) { size in
                         phoneEditor(size)
                     }
                 }
