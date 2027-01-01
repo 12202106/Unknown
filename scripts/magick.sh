@@ -29,7 +29,9 @@ if [[ "$target" != linux ]]; then
  export CPPFLAGS="-target $triple -isysroot $sdk"
  export LDFLAGS="-target $triple -isysroot $sdk"
  export PKG_CONFIG_LIBDIR=/nonexistent
- args+=(--build="$(./config/config.guess)" --host=aarch64-apple-darwin)
+ # The release's config.guess has a /usr/bin/sh shebang, absent on macOS.
+ build_triplet="$(/bin/sh ./config/config.guess)"
+ args+=(--build="$build_triplet" --host=aarch64-apple-darwin)
  # iOS disallows spawning delegate executables.
  export ac_cv_func_fork=no ac_cv_func_vfork=no ac_cv_func_execvp=no ac_cv_func_system=no ac_cv_func_popen=no ac_cv_func_posix_spawnp=no
  jobs="$(sysctl -n hw.logicalcpu)"
