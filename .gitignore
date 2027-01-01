@@ -3,3 +3,7 @@ DerivedData/
 xcuserdata/
 .DS_Store
 *.xcuserstate
+
+*.ipa
+*.ipa.sha256
+Luma-Simulator.zip
